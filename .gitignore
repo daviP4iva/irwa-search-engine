@@ -135,3 +135,6 @@ dmypy.json
 .env
 .venv
 irwa_env/
+
+# local virtualenv
+irwa_venv/

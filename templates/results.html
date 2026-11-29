@@ -1,27 +1,40 @@
 {% extends "base.html" %}
 {% block page_title %}{{ page_title }}{% endblock %}
 {% block content %}
-    Found <strong>{{ found_counter }}</strong> results...
-    <hr>
-    {% if rag_response %}
-        <div class="mb-4 p-3" style="border: 1px solid #ccc; border-radius: 5px; background-color: #f9f9f9;">
-            <h5>AI-Generated Summary:</h5>
-            <p>{{ rag_response }}</p>
+    <div class="search-results-bar">
+        {% with show_filters=True %}{% include "_search_box.html" %}{% endwith %}
+    </div>
+    <div class="results-info">
+        Found <strong>{{ found_counter }}</strong> results for <em>"{{ search_query }}"</em>
+        {% if found_counter > results_list|length %}(showing the top {{ results_list|length }}){% endif %}
+        <span class="text-muted small">&middot; {{ '%.0f'|format(response.elapsed_ms) }} ms
+            {% if algorithm != default_algorithm %}&middot; ranking: {{ algorithm }}{% endif %}</span>
+    </div>
+    {% if response.ignored_terms and response.match_mode != 'none' %}
+        <div class="alert alert-info small py-2 mt-2 mb-0">
+            Not found in the catalogue, ignored: <strong>{{ response.ignored_terms|join(', ') }}</strong>
         </div>
     {% endif %}
-    <hr>
-    {% for item in results_list %}
-        <div class="pb-3">
-            <div class="doc-title">
-                <a href="{{ item.url }}">{{ item.title }}...
-                </a>
-            </div>
-            <div class="doc-desc">
-                {{ item.doc_date }} — {{ item.description }}
-            </div>
-
+    {% if response.match_mode == 'or' %}
+        <div class="alert alert-warning small py-2 mt-2 mb-0">
+            No product contains all the words of your search, showing products that match some of them.
         </div>
+    {% elif response.match_mode == 'none' %}
+        <div class="alert alert-secondary small py-2 mt-2 mb-0">
+            No products match any word of your search. Try other words.
+        </div>
+    {% elif found_counter == 0 %}
+        <div class="alert alert-secondary small py-2 mt-2 mb-0">
+            No products match your search with these filters. Try clearing the filters.
+        </div>
+    {% endif %}
+    {% if rag_response and found_counter > 0 %}
+        {% include "_rag_box.html" %}
+    {% endif %}
 
-    {% endfor %}
+    <section class="results-list" aria-label="Search results">
+        {% for item in results_list %}
+            {% with position=loop.index %}{% include "_result_card.html" %}{% endwith %}
+        {% endfor %}
+    </section>
 {% endblock %}
-

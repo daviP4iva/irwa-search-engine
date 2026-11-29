@@ -1,0 +1,63 @@
+{# Reusable search box. Set `search_query` to pre-fill it, `size` to "lg" for the big home version,
+   `show_filters` to display the rating / price filters and the sort selector (results page). #}
+<form class="search-form" method="GET" action="{{ url_for('search') }}" novalidate>
+    <div class="input-group {% if size == 'lg' %}input-group-lg{% endif %}">
+        <input class="form-control search-text" name="q" type="search"
+               value="{{ search_query or '' }}"
+               placeholder="e.g. women cotton t-shirt" aria-label="Search query"
+               autocomplete="off" maxlength="200" {% if autofocus %}autofocus{% endif %}>
+        <div class="input-group-append">
+            <button class="btn btn-primary px-4" type="submit">Search</button>
+        </div>
+    </div>
+    <div class="search-error invalid-feedback d-none text-left" role="alert">
+        Please type something to search.
+    </div>
+
+    {% if algorithm and algorithm != default_algorithm %}
+    <input type="hidden" name="algo" value="{{ algorithm }}">
+    {% endif %}
+
+    {% if show_filters %}
+    {% set f = filters or {} %}
+    <div class="search-filters form-row align-items-end mt-2 text-left">
+        <div class="col-6 col-sm-3">
+            <label class="small text-muted mb-0" for="f-sort">Sort by</label>
+            <select id="f-sort" name="sort" class="form-control form-control-sm auto-submit">
+                {% for value, label in sort_options.items() %}
+                <option value="{{ value }}" {% if value == sort_by %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-sm-3">
+            <label class="small text-muted mb-0" for="f-rating">Rating</label>
+            <select id="f-rating" name="min_rating" class="form-control form-control-sm auto-submit">
+                <option value="">Any</option>
+                {% for r in [4, 3, 2, 1] %}
+                <option value="{{ r }}" {% if f.min_rating == r %}selected{% endif %}>{{ r }}&#9733; &amp; up</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-4 col-sm-2 mt-2 mt-sm-0">
+            <label class="small text-muted mb-0" for="f-min-price">Min price</label>
+            <input id="f-min-price" name="min_price" type="number" min="0" step="1"
+                   class="form-control form-control-sm" placeholder="0"
+                   value="{{ '%g'|format(f.min_price) if f.min_price is not none else '' }}">
+        </div>
+        <div class="col-4 col-sm-2 mt-2 mt-sm-0">
+            <label class="small text-muted mb-0" for="f-max-price">Max price</label>
+            <input id="f-max-price" name="max_price" type="number" min="0" step="1"
+                   class="form-control form-control-sm" placeholder="Any"
+                   value="{{ '%g'|format(f.max_price) if f.max_price is not none else '' }}">
+        </div>
+        <div class="col-4 col-sm-2 mt-2 mt-sm-0">
+            <button type="submit" class="btn btn-sm btn-outline-secondary btn-block">Apply</button>
+        </div>
+    </div>
+    {% if f.min_rating is not none or f.min_price is not none or f.max_price is not none or sort_by != 'relevance' %}
+    <div class="text-left mt-1">
+        <a class="small" href="{{ url_for('search', q=search_query) }}">Clear filters</a>
+    </div>
+    {% endif %}
+    {% endif %}
+</form>

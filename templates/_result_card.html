@@ -1,0 +1,60 @@
+{# One search result. Expects `item` (Document with ranking/details_url) and `position` (1-based rank). #}
+<article class="result-card{% if item.out_of_stock %} is-out-of-stock{% endif %}">
+    <div class="result-rank" title="Position in the ranking (score {{ '%.3f'|format(item.ranking or 0) }})">{{ position }}</div>
+
+    <a class="result-thumb" href="{{ item.details_url }}" tabindex="-1" aria-hidden="true">
+        {% if item.images %}
+            <img src="{{ item.images[0] }}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                 onerror="this.parentNode.classList.add('no-image'); this.remove();">
+        {% else %}
+            <span class="no-image-label">No image</span>
+        {% endif %}
+    </a>
+
+    <div class="result-body">
+        <h2 class="result-title">
+            <a href="{{ item.details_url }}">{{ item.title }}</a>
+        </h2>
+
+        {% set meta = [item.brand, item.sub_category]|select|list %}
+        {% if meta %}<div class="result-meta">{{ meta|join(' · ') }}</div>{% endif %}
+
+        <div class="result-price-row">
+            {% if item.selling_price is not none %}
+                <span class="result-price">&#8377;{{ '{:,.0f}'.format(item.selling_price) }}</span>
+            {% endif %}
+            {% if item.actual_price and item.selling_price is not none and item.actual_price > item.selling_price %}
+                <span class="result-old-price">&#8377;{{ '{:,.0f}'.format(item.actual_price) }}</span>
+            {% endif %}
+            {% if item.discount %}
+                <span class="result-discount">{{ '%g'|format(item.discount) }}% off</span>
+            {% endif %}
+
+            {% if item.average_rating is not none %}
+                {% set r = item.average_rating %}
+                <span class="rating-badge {{ 'rating-good' if r >= 4 else ('rating-ok' if r >= 3 else 'rating-bad') }}"
+                      title="Average rating">{{ '%.1f'|format(r) }} &#9733;</span>
+            {% else %}
+                <span class="rating-none">No ratings yet</span>
+            {% endif %}
+
+            {% if item.out_of_stock %}
+                <span class="badge badge-secondary">Out of stock</span>
+            {% endif %}
+        </div>
+
+        <p class="result-desc">
+            {% if item.description %}{{ item.description|truncate(200) }}
+            {% else %}<span class="text-muted">No description available.</span>{% endif %}
+        </p>
+
+        <div class="result-links">
+            <a href="{{ item.details_url }}">View details</a>
+            {% if item.url %}
+                <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                    View on original website &#8599;</a>
+            {% endif %}
+            {% if item.seller %}<span class="text-muted">Sold by {{ item.seller }}</span>{% endif %}
+        </div>
+    </div>
+</article>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="search-home">
+    <h1 class="search-home-title">Product not found</h1>
+    <p class="text-muted">
+        {% if pid %}There is no product with id <code>{{ pid }}</code> in the catalogue.{% else %}No product was specified.{% endif %}
+    </p>
+    {% with size='lg' %}{% include "_search_box.html" %}{% endwith %}
+</div>
+{% endblock %}

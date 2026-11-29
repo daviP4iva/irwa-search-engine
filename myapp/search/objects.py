@@ -1,11 +1,14 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import re
 
 
 class Document(BaseModel):
-    _id: str
+    model_config = ConfigDict(populate_by_name=True)
+
+    # "_id" in the json (a leading underscore would make it a private attribute in pydantic)
+    doc_id: Optional[str] = Field(default=None, alias="_id")
     pid: str
     title: str
     description: Optional[str] = None
@@ -21,11 +24,25 @@ class Document(BaseModel):
     average_rating: Optional[float] = None
     url: Optional[str] = None
     images: Optional[List[str]] = None
+    crawled_at: Optional[datetime] = None
+    # Filled in by the search engine for each result (not part of the corpus)
+    ranking: Optional[float] = None
+    details_url: Optional[str] = None
+    position: Optional[int] = None  # 1-based position in the results list
 
     def to_json(self):
         return self.model_dump_json()
 
     # --- Validators ---
+
+    @field_validator("crawled_at", mode="before")
+    def parse_crawled_at(cls, v):
+        # pandas gives a Timestamp (or NaT / empty string when missing)
+        if v is None or v == "" or str(v) == "NaT":
+            return None
+        if hasattr(v, "to_pydatetime"):
+            return v.to_pydatetime()
+        return v
 
     @field_validator("selling_price", "actual_price", mode="before")
     def parse_price(cls, v):

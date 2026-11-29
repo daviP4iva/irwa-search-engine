@@ -1,18 +1,135 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Document Detail - IRWA Search Engine</title>
-</head>
-<body>
-<div><a href="/" >Home</a></div>
-<div><a href="/stats" >Stats</a></div>
-<div><a href="/dashboard" >Dashboard</a></div>
-<h1>Document Detail Page</h1>
-<p>This is a placeholder for document details.</p>
-<p>Here you can display more information about the document.</p>
-<p>For example, you might show the full text of the document, metadata, or other relevant details.</p>
-<p>You can also include links to related documents or resources.</p>
-<p>Feel free to customize this page to fit the needs of your application.</p>
-</body>
-</html>
+{% extends "base.html" %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="details-topbar">
+    {% if back_url %}
+        <a href="{{ back_url }}">&larr; Back to results{% if last_query %} for "{{ last_query }}"{% endif %}</a>
+    {% else %}
+        <a href="{{ url_for('index') }}">&larr; New search</a>
+    {% endif %}
+    {% set crumbs = [doc.category, doc.sub_category]|select|list %}
+    {% if crumbs %}<span class="details-crumbs">{{ crumbs|join(' › ') }}</span>{% endif %}
+</div>
+
+<div class="details-main">
+    {# ---------- images ---------- #}
+    <div class="details-gallery">
+        {% if doc.images %}
+            <div class="details-image">
+                <img id="main-image" src="{{ doc.images[0]|image_size(832) }}" alt="{{ doc.title }}"
+                     referrerpolicy="no-referrer"
+                     onerror="this.parentNode.classList.add('no-image'); this.remove();">
+            </div>
+            {% if doc.images|length > 1 %}
+                <div class="details-thumbs" role="list">
+                    {% for img in doc.images %}
+                        <button type="button" class="details-thumb{% if loop.first %} active{% endif %}"
+                                data-full="{{ img|image_size(832) }}" aria-label="Show image {{ loop.index }}">
+                            <img src="{{ img }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+                        </button>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="details-image no-image"></div>
+        {% endif %}
+    </div>
+
+    {# ---------- buying information ---------- #}
+    <div class="details-buy">
+        <h1 class="details-title">{{ doc.title }}</h1>
+        <div class="details-brand">
+            {% if doc.brand %}<span>by <strong>{{ doc.brand }}</strong></span>{% endif %}
+            {% if doc.seller %}<span>Sold by {{ doc.seller }}</span>{% endif %}
+        </div>
+
+        <div class="details-rating">
+            {% if doc.average_rating is not none %}
+                {% set r = doc.average_rating %}
+                <span class="rating-badge {{ 'rating-good' if r >= 4 else ('rating-ok' if r >= 3 else 'rating-bad') }}">{{ '%.1f'|format(r) }} &#9733;</span>
+                <span class="text-muted small">average rating</span>
+            {% else %}
+                <span class="rating-none">No ratings yet</span>
+            {% endif %}
+        </div>
+
+        <div class="details-price">
+            {% if doc.selling_price is not none %}
+                <span class="details-price-now">&#8377;{{ '{:,.0f}'.format(doc.selling_price) }}</span>
+            {% endif %}
+            {% if doc.actual_price and doc.selling_price is not none and doc.actual_price > doc.selling_price %}
+                <span class="result-old-price">&#8377;{{ '{:,.0f}'.format(doc.actual_price) }}</span>
+            {% endif %}
+            {% if doc.discount %}<span class="result-discount">{{ '%g'|format(doc.discount) }}% off</span>{% endif %}
+        </div>
+        {% if doc.actual_price and doc.selling_price is not none and doc.actual_price > doc.selling_price %}
+            <div class="details-save">You save &#8377;{{ '{:,.0f}'.format(doc.actual_price - doc.selling_price) }}</div>
+        {% endif %}
+
+        <div class="details-stock {{ 'out' if doc.out_of_stock else 'in' }}">
+            {{ 'Out of stock' if doc.out_of_stock else 'In stock' }}
+        </div>
+
+        {% if doc.url %}
+            <a class="btn btn-primary details-cta" href="{{ doc.url }}" target="_blank" rel="noopener noreferrer">
+                View on original website &#8599;</a>
+        {% endif %}
+
+        {% if rank %}
+            <p class="details-rank text-muted small">Position {{ rank }} in your search results{% if last_query %} for "{{ last_query }}"{% endif %}.</p>
+        {% endif %}
+    </div>
+</div>
+
+{# ---------- full information ---------- #}
+<section class="details-section">
+    <h2>Description</h2>
+    {% if doc.description %}
+        <p class="details-desc">{{ doc.description }}</p>
+    {% else %}
+        <p class="text-muted">No description available.</p>
+    {% endif %}
+</section>
+
+<section class="details-section">
+    <h2>Product details</h2>
+    {% if details %}
+        <table class="table table-sm details-table">
+            <tbody>
+            {% for key, value in details %}
+                <tr><th scope="row">{{ key }}</th><td>{{ value }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="text-muted">No additional details available.</p>
+    {% endif %}
+</section>
+
+<section class="details-section">
+    <h2>Product information</h2>
+    <table class="table table-sm details-table">
+        <tbody>
+            <tr><th scope="row">PID</th><td><code>{{ doc.pid }}</code></td></tr>
+            {% if doc.category %}<tr><th scope="row">Category</th><td>{{ doc.category }}</td></tr>{% endif %}
+            {% if doc.sub_category %}<tr><th scope="row">Sub-category</th><td>{{ doc.sub_category }}</td></tr>{% endif %}
+            {% if doc.doc_id %}<tr><th scope="row">Internal ID</th><td><code>{{ doc.doc_id }}</code></td></tr>{% endif %}
+            {% if doc.crawled_at %}<tr><th scope="row">Data collected on</th><td>{{ doc.crawled_at.strftime('%d %b %Y, %H:%M') }}</td></tr>{% endif %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // gallery: clicking a thumbnail shows it as the main image
+    document.querySelectorAll('.details-thumb').forEach(function (thumb) {
+        thumb.addEventListener('click', function () {
+            var main = document.getElementById('main-image');
+            if (main) main.src = thumb.dataset.full;
+            document.querySelectorAll('.details-thumb').forEach(function (t) { t.classList.remove('active'); });
+            thumb.classList.add('active');
+        });
+    });
+</script>
+{% endblock %}
