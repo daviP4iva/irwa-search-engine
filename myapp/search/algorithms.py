@@ -8,13 +8,19 @@ Algorithms (same formulas as the Part 3 notebook):
   - bm25  : k1 = 1.5, b = 0.75, idf = log((N - df + 0.5)/(df + 0.5) + 1)
   - ours  : 0.5 * bm25/max_bm25 + 0.2 * title_match + 0.2 * rating/5 + 0.1 * discount/100,
             x 0.5 if out of stock (rating missing -> 0.6)
+  - w2v   : cosine between the average word2vec vector of the query and of the product
+            (vectors trained with myapp/search/word2vec.py, loaded from data/word2vec_vectors.npz)
 """
 import math
+import os
+
+import numpy as np
 from collections import Counter, defaultdict
 from typing import Dict, List, Set, Tuple
 
 from myapp.core.preprocess import build_terms, preprocess_details
 from myapp.search.objects import Document
+from myapp.search import word2vec
 
 Ranking = List[Tuple[str, float]]  # [(pid, score)] best first
 
@@ -23,12 +29,29 @@ BM25_B = 0.75
 NO_RATING = 0.6  # 3 stars out of 5 for products without reviews
 
 
+def document_terms(doc: Document) -> List[str]:
+    """Preprocessed terms of a product: title + description + cleaned attributes (as in Part 3)."""
+    text_terms = build_terms((doc.title or "") + " " + (doc.description or ""))
+    detail_terms = build_terms(" ".join(preprocess_details(doc.product_details)))
+    return text_terms + detail_terms
+
+
 class SearchIndex:
     """Inverted index + all the query-independent statistics of the corpus."""
 
-    def __init__(self, corpus: Dict[str, Document]):
+    def __init__(self, corpus: Dict[str, Document], w2v_path: str = word2vec.DEFAULT_PATH):
         self.corpus = corpus
         self.N = len(corpus)
+
+        # word2vec vectors (optional: if the file is missing the w2v ranking is not available)
+        self.w2v_word_id, self.w2v_vectors = None, None
+        if w2v_path and os.path.exists(w2v_path):
+            self.w2v_word_id, self.w2v_vectors = word2vec.load_vectors(w2v_path)
+        else:
+            print("word2vec vectors not found ({}): run `python -m myapp.search.word2vec` "
+                  "to enable the Word2Vec ranking".format(w2v_path))
+        self.w2v_row: Dict[str, int] = {}
+        doc_vectors = []
 
         # tf[term][pid] = count in title + description + cleaned attributes
         self.tf: Dict[str, Dict[str, int]] = defaultdict(dict)
@@ -36,14 +59,18 @@ class SearchIndex:
         self.title_terms: Dict[str, Set[str]] = {}
 
         for pid, doc in corpus.items():
-            text_terms = build_terms((doc.title or "") + " " + (doc.description or ""))
-            detail_terms = build_terms(" ".join(preprocess_details(doc.product_details)))
-            terms = text_terms + detail_terms
+            terms = document_terms(doc)
+            if self.w2v_vectors is not None:
+                self.w2v_row[pid] = len(doc_vectors)
+                doc_vectors.append(self.text_vector(terms))
             self.doc_len[pid] = len(terms)
             self.title_terms[pid] = set(build_terms(doc.title or ""))
             for term, count in Counter(terms).items():
                 self.tf[term][pid] = count
         self.tf = dict(self.tf)
+        if self.w2v_vectors is not None:
+            self.w2v_doc_matrix = np.array(doc_vectors)
+            self.w2v_doc_norms = np.linalg.norm(self.w2v_doc_matrix, axis=1)
 
         self.df = {term: len(postings) for term, postings in self.tf.items()}
         self.avg_len = sum(self.doc_len.values()) / self.N
@@ -66,6 +93,17 @@ class SearchIndex:
                        for pid, d in corpus.items()}
         self.discount = {pid: (d.discount / 100 if d.discount is not None else 0.0)
                          for pid, d in corpus.items()}
+
+    @property
+    def has_word2vec(self) -> bool:
+        return self.w2v_vectors is not None
+
+    def text_vector(self, terms: List[str]) -> np.ndarray:
+        """Average of the word2vec vectors of the terms (words not in the vocabulary are skipped)."""
+        rows = [self.w2v_word_id[t] for t in terms if t in self.w2v_word_id]
+        if not rows:
+            return np.zeros(self.w2v_vectors.shape[1])
+        return self.w2v_vectors[rows].mean(axis=0)
 
     # ---------- retrieval ----------
 
@@ -140,9 +178,29 @@ class SearchIndex:
         return sorted(scores, key=lambda x: (-x[1], x[0]))
 
 
+    def rank_w2v(self, query_terms: List[str], candidates: List[str]) -> Ranking:
+        if not self.has_word2vec:
+            return self.rank_ours(query_terms, candidates)  # fallback if the vectors were not trained
+        q_vec = self.text_vector(query_terms)
+        q_norm = np.linalg.norm(q_vec)
+        if q_norm == 0 or not candidates:
+            return [(pid, 0.0) for pid in sorted(candidates)]
+        rows = np.array([self.w2v_row[pid] for pid in candidates])
+        denom = self.w2v_doc_norms[rows] * q_norm
+        # errstate: numpy + macOS Accelerate BLAS raise spurious "divide by zero" warnings in matmul
+        # even with finite inputs (the vectors are checked finite); the result is correct
+        with np.errstate(all="ignore"):
+            dots = self.w2v_doc_matrix[rows] @ q_vec
+        cos = np.divide(dots, denom, out=np.zeros_like(dots), where=denom > 0)
+        scores = list(zip(candidates, cos.tolist()))
+        return sorted(scores, key=lambda x: (-x[1], x[0]))
+
+
+# key -> (label shown in the UI, ranking function)
 ALGORITHMS = {
-    "ours": SearchIndex.rank_ours,
-    "bm25": SearchIndex.rank_bm25,
-    "tfidf": SearchIndex.rank_tfidf,
+    "ours": ("Custom score", SearchIndex.rank_ours),
+    "bm25": ("BM25", SearchIndex.rank_bm25),
+    "tfidf": ("TF-IDF + cosine", SearchIndex.rank_tfidf),
+    "w2v": ("Word2Vec + cosine", SearchIndex.rank_w2v),
 }
 DEFAULT_ALGORITHM = "ours"

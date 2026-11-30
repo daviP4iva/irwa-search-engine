@@ -8,7 +8,7 @@
         Found <strong>{{ found_counter }}</strong> results for <em>"{{ search_query }}"</em>
         {% if found_counter > results_list|length %}(showing the top {{ results_list|length }}){% endif %}
         <span class="text-muted small">&middot; {{ '%.0f'|format(response.elapsed_ms) }} ms
-            {% if algorithm != default_algorithm %}&middot; ranking: {{ algorithm }}{% endif %}</span>
+            &middot; ranking: {{ algorithms[response.algorithm] }}</span>
     </div>
     {% if response.ignored_terms and response.match_mode != 'none' %}
         <div class="alert alert-info small py-2 mt-2 mb-0">

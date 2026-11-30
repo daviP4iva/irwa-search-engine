@@ -28,3 +28,15 @@ document.querySelectorAll('form.search-form select.auto-submit').forEach(functio
         select.form.requestSubmit();
     });
 });
+
+// Ranking selector (header): reload the current page with ?algo=<key>.
+// The server stores the choice in the session, so the current results are re-ranked
+// and every next search uses the same algorithm.
+var algoSelect = document.getElementById('algo-select');
+if (algoSelect) {
+    algoSelect.addEventListener('change', function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set('algo', algoSelect.value);
+        window.location.href = url.toString();
+    });
+}

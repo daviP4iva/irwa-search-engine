@@ -479,3 +479,23 @@ input[type=submit]:hover {
     .details-gallery { flex-basis: 100%; }
     .details-image { height: 300px; }
 }
+
+/* Ranking algorithm selector (top right of every page) */
+.algo-selector {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.2rem;
+}
+
+.algo-selector label {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #6c6f75;
+}
+
+.algo-selector select {
+    width: auto;
+    font-size: 0.8rem;
+}

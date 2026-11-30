@@ -66,6 +66,11 @@ class SearchEngine:
         print("Search index built in {:.1f}s: {} terms, {} documents".format(
             time.time() - start, len(self.index.tf), self.index.N))
 
+    def available_algorithms(self) -> Dict[str, str]:
+        """key -> label of the rankings that can be used (w2v only if its vectors were loaded)."""
+        return {key: label for key, (label, _) in ALGORITHMS.items()
+                if key != "w2v" or self.index.has_word2vec}
+
     def search(self, search_query: str, search_id: Optional[int] = None,
                min_rating: Optional[float] = None,
                min_price: Optional[float] = None,
@@ -82,14 +87,14 @@ class SearchEngine:
         :param min_price: only keep products with selling_price >= min_price
         :param max_price: only keep products with selling_price <= max_price
         :param sort_by: one of SORT_OPTIONS ("relevance", "price_asc", "price_desc", "rating_desc")
-        :param algorithm: ranking function, one of ALGORITHMS ("ours", "bm25", "tfidf")
+        :param algorithm: ranking function, one of ALGORITHMS ("ours", "bm25", "tfidf", "w2v")
         :param top_k: maximum number of results returned
         :return: SearchResponse with the documents in the final order and some info about the search
         """
         start = time.time()
         if sort_by not in SORT_OPTIONS:
             sort_by = DEFAULT_SORT
-        if algorithm not in ALGORITHMS:
+        if algorithm not in self.available_algorithms():
             algorithm = DEFAULT_ALGORITHM
 
         response = SearchResponse(algorithm=algorithm)
@@ -114,7 +119,7 @@ class SearchEngine:
         response.total_found = len(candidates)
 
         # 3. Ranking with the chosen algorithm
-        ranked = ALGORITHMS[algorithm](self.index, terms, candidates)
+        ranked = ALGORITHMS[algorithm][1](self.index, terms, candidates)
 
         # 4. Optional re-ordering by price or rating
         ranked = _sort_results(ranked, self.corpus, sort_by)

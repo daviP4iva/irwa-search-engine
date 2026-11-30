@@ -10,6 +10,15 @@
 </head>
 <body>
 <div class="container">
+    <form class="algo-selector" method="GET" action="" aria-label="Ranking algorithm">
+        <label for="algo-select">Ranking</label>
+        <select id="algo-select" name="algo" class="form-control form-control-sm">
+            {% for key, label in algorithms.items() %}
+                <option value="{{ key }}" {% if key == current_algorithm %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">OK</button></noscript>
+    </form>
     <div class='header text-center'>
         <a href="/">
             <img src="{{ url_for('static', filename='logo.png') }}" width="100" alt="UPF logo"/>

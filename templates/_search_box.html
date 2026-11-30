@@ -14,10 +14,6 @@
         Please type something to search.
     </div>
 
-    {% if algorithm and algorithm != default_algorithm %}
-    <input type="hidden" name="algo" value="{{ algorithm }}">
-    {% endif %}
-
     {% if show_filters %}
     {% set f = filters or {} %}
     <div class="search-filters form-row align-items-end mt-2 text-left">

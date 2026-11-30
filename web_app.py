@@ -48,6 +48,28 @@ print("\nCorpus is loaded... \n First element:\n", list(corpus.values())[0])
 search_engine = SearchEngine(corpus)
 
 
+# ---------- ranking algorithm selector (header, top right) ----------
+
+def current_algorithm():
+    algorithm = session.get('algorithm', DEFAULT_ALGORITHM)
+    return algorithm if algorithm in search_engine.available_algorithms() else DEFAULT_ALGORITHM
+
+
+@app.before_request
+def remember_algorithm():
+    """Any page accepts ?algo=<key>: the choice is stored in the session and used by every next search."""
+    algorithm = request.args.get('algo')
+    if algorithm in search_engine.available_algorithms():
+        session['algorithm'] = algorithm
+
+
+@app.context_processor
+def inject_algorithms():
+    return {'algorithms': search_engine.available_algorithms(),
+            'current_algorithm': current_algorithm(),
+            'default_algorithm': DEFAULT_ALGORITHM}
+
+
 # Home URL "/"
 @app.route('/')
 def index():
@@ -112,10 +134,8 @@ def search():
     sort_by = request.values.get('sort', DEFAULT_SORT)
     if sort_by not in SORT_OPTIONS:
         sort_by = DEFAULT_SORT
-    # ranking algorithm (hidden option, e.g. &algo=bm25 to compare with the default "ours")
-    algorithm = request.values.get('algo', DEFAULT_ALGORITHM)
-    if algorithm not in ALGORITHMS:
-        algorithm = DEFAULT_ALGORITHM
+    # ranking algorithm chosen in the selector of the header (kept in the session)
+    algorithm = current_algorithm()
 
     response = search_engine.search(search_query, search_id, sort_by=sort_by,
                                     algorithm=algorithm, **filters)
@@ -134,8 +154,7 @@ def search():
     return render_template('results.html', results_list=results, page_title="Results",
                            found_counter=found_count, rag_response=rag_response,
                            search_query=search_query, filters=filters, sort_by=sort_by,
-                           sort_options=SORT_OPTIONS, response=response,
-                           algorithm=algorithm, default_algorithm=DEFAULT_ALGORITHM)
+                           sort_options=SORT_OPTIONS, response=response)
 
 
 @app.route('/doc_details', methods=['GET'])
