@@ -246,13 +246,15 @@ def _indicators(values: Dict[str, Any]) -> List[Dict[str, str]]:
 
 def build_dashboard(data: Any, corpus: Mapping[str, Any], algorithm_labels: Mapping[str, str],
                     sort_labels: Mapping[str, str],
-                    demo_searches: Sequence[CountrySearch] = ()) -> Dict[str, Any]:
+                    demo_searches: Sequence[CountrySearch] = (),
+                    simulated: bool = False) -> Dict[str, Any]:
     """
-    :param data: AnalyticsData with the stored tables
+    :param data: AnalyticsData, or the simulated tables (see demo_data.py)
     :param corpus: products, to get their brand
     :param algorithm_labels: algorithm -> name shown to the user
     :param sort_labels: sort option -> name shown to the user
     :param demo_searches: simulated searches, only used in the map if there is no real data for it
+    :param simulated: `data` is simulated, so all the titles must say it
     :return: everything that templates/dashboard.html needs
     """
     tables = ordered_tables(data)
@@ -266,6 +268,7 @@ def build_dashboard(data: Any, corpus: Mapping[str, Any], algorithm_labels: Mapp
     interests = [_word_card(searches), _product_card(tables, searches, corpus)]
     behaviour = [_filter_card(searches, sort_labels), _hour_card(usage), _device_card(usage)]
     return {
+        "simulated": simulated,
         "indicators": _indicators(search_metrics.overview(tables, searches)),
         "quality": quality,
         "interests": interests,

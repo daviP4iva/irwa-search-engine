@@ -19,12 +19,12 @@ def data(tmp_path):
     return AnalyticsData(JsonStorage(tmp_path / "analytics.json"))
 
 
-def render(data, demo=()):
+def render(data, demo=(), simulated=False, has_demo=False):
     app = Flask(__name__, root_path=str(__import__("pathlib").Path(__file__).parents[1]))
     app.add_url_rule("/dashboard", "dashboard", lambda: "")
     with app.test_request_context():
-        return render_template("dashboard.html", page_title="Dashboard",
-                               dashboard=build_dashboard(data, {}, ALGORITHMS, SORTS, demo))
+        return render_template("dashboard.html", page_title="Dashboard", has_demo=has_demo,
+                               dashboard=build_dashboard(data, {}, ALGORITHMS, SORTS, demo, simulated))
 
 
 def test_formats():

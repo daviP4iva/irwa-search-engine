@@ -112,10 +112,14 @@ Open Web app in your Browser:
 
 
 ## Web analytics
-The dashboard is at [http://localhost:8088/dashboard](http://localhost:8088/dashboard). It starts empty: use the website
-(search, change the ranking, open products and come back) and reload it to see the data.
-**The map is a proof of concept with simulated data**, because we do not have visitors from several countries.
-It is labelled in the page, and it is not used in any other number.
+The dashboard is at [http://localhost:8088/dashboard](http://localhost:8088/dashboard). It opens with
+**simulated data**, so that all the charts can be seen without using the website before. All the titles say it. It is
+invented, so no conclusions can be made from it.
+
+To see the real data, use the **Real data** button (or `/dashboard?data=real`). It starts empty: use the website
+(search, change the ranking, open products and come back) and reload the page. Real and simulated visits are never mixed.
+The only exception is the map: in the real data view it also uses simulated data until a country has enough real
+visitors. When it does, its title says it.
 
 The app saves the visits, searches, missions and clicks in `data/analytics.json`. The data model, the definitions, the metrics,
 the optional location of the visitors and the tests are explained in

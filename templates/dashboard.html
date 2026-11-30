@@ -32,22 +32,35 @@
 
 {% block content %}
 <div class="dashboard">
-    <h1>Analytics dashboard</h1>
-    <p class="dash-intro">How people search for products and use the website. Known bots are not recorded.
-        Reload the page to see new data.</p>
+    <h1>Analytics dashboard{% if dashboard.simulated %} (simulated data){% endif %}</h1>
+    {% if dashboard.simulated %}
+        <p class="dash-intro">These visits are invented to show how the dashboard works. They are not real users,
+            and no conclusions can be made from them.</p>
+    {% else %}
+        <p class="dash-intro">How people search for products and use the website. Known bots are not recorded.
+            Reload the page to see new data.</p>
+    {% endif %}
+    {% if has_demo %}
+        <nav class="dash-views" aria-label="Data shown in the dashboard">
+            <a href="{{ url_for('dashboard', data='simulated') }}"
+               {% if dashboard.simulated %}aria-current="page"{% endif %}>Simulated data</a>
+            <a href="{{ url_for('dashboard', data='real') }}"
+               {% if not dashboard.simulated %}aria-current="page"{% endif %}>Real data</a>
+        </nav>
+    {% endif %}
 
-    <h2>1. Overview</h2>
+    <h2>1. Overview{% if dashboard.simulated %} (simulated data){% endif %}</h2>
     {{ indicators(dashboard.indicators) }}
 
-    <h2>2. Search quality</h2>
+    <h2>2. Search quality{% if dashboard.simulated %} (simulated data){% endif %}</h2>
     {{ cards(dashboard.quality) }}
 
-    <h2>3. What people want</h2>
+    <h2>3. What people want{% if dashboard.simulated %} (simulated data){% endif %}</h2>
     {{ cards(dashboard.interests) }}
 
     {% set missions = dashboard.missions %}
     <section class="dash-card dash-missions" aria-labelledby="title-missions">
-        <h3 id="title-missions">Queries by mission</h3>
+        <h3 id="title-missions">Queries by mission{% if dashboard.simulated %} (simulated data){% endif %}</h3>
         <p class="dash-what">A mission is a group of related searches of one visitor. Open one to see how
             the query changed. The title is the most repeated word.</p>
         {% if missions.total %}
@@ -76,11 +89,11 @@
             not detect synonyms, and it can join different goals that share words. The limits were not tuned.</p>
     </section>
 
-    <h2>4. How people use the website</h2>
+    <h2>4. How people use the website{% if dashboard.simulated %} (simulated data){% endif %}</h2>
     {{ indicators(dashboard.website) }}
     {{ cards(dashboard.behaviour) }}
 
-    <h2>5. Searches by country</h2>
+    <h2>5. Searches by country{% if dashboard.simulated %} (simulated data){% endif %}</h2>
     {% with map=dashboard.map, min_visitors=dashboard.min_visitors %}{% include "_dashboard_map.html" %}{% endwith %}
 </div>
 {% endblock %}

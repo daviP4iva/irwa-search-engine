@@ -1,6 +1,6 @@
 {# One card of the dashboard. Expects `card` (see myapp/analytics/dashboard.py). #}
 <section class="dash-card{% if card.wide %} dash-wide{% endif %}" aria-labelledby="title-{{ card.id }}">
-    <h3 id="title-{{ card.id }}">{{ card.title }}</h3>
+    <h3 id="title-{{ card.id }}">{{ card.title }}{% if dashboard.simulated %} (simulated data){% endif %}</h3>
     <p class="dash-what">{{ card.what }}</p>
 
     {% if card.warning %}<p class="dash-warning"><strong>Note:</strong> {{ card.warning }}</p>{% endif %}

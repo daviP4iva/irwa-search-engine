@@ -9,6 +9,7 @@ from flask import request
 from myapp.analytics.analytics_data import AnalyticsData
 from myapp.analytics.country_metrics import load_demo_searches
 from myapp.analytics.dashboard import build_dashboard
+from myapp.analytics.demo_data import load_demo_tables, show_simulated
 from myapp.analytics.storage import JsonStorage
 from myapp.analytics.tracking import init_tracking, results_url
 from myapp.analytics.user_context import GeoLocator
@@ -57,7 +58,8 @@ analytics_data = AnalyticsData(
     geo=GeoLocator(os.path.join(path, os.environ["GEOIP_DB_PATH"]) if os.getenv("GEOIP_DB_PATH") else None),
 )
 init_tracking(app, analytics_data, corpus)
-# simulated searches: only for the map of the dashboard, never mixed with the real data
+# simulated data: only for the dashboard, never mixed with the real data
+demo_tables = load_demo_tables(os.path.join(path, "data", "demo_analytics.json"))
 demo_map_searches = load_demo_searches(os.path.join(path, "data", "demo_map_searches.json"))
 
 # instantiate our search engine: builds the inverted index and the ranking statistics once
@@ -221,10 +223,14 @@ def stats():
 
 @app.route('/dashboard', methods=['GET'])
 def dashboard():
-    """Analytics dashboard, calculated with the current data each time the page is opened."""
-    content = build_dashboard(analytics_data, corpus, search_engine.available_algorithms(), SORT_OPTIONS,
-                              demo_map_searches)
-    return render_template('dashboard.html', page_title="Analytics dashboard", dashboard=content)
+    """Analytics dashboard, calculated again each time the page is opened.
+    It shows the simulated data, or the real data with ?data=real. They are never mixed."""
+    simulated = show_simulated(request.args.get('data'), demo_tables is not None)
+    content = build_dashboard(demo_tables if simulated else analytics_data, corpus,
+                              search_engine.available_algorithms(), SORT_OPTIONS,
+                              demo_map_searches, simulated)
+    return render_template('dashboard.html', page_title="Analytics dashboard", dashboard=content,
+                           has_demo=demo_tables is not None)
 
 
 if __name__ == "__main__":

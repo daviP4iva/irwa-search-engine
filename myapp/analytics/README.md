@@ -86,6 +86,16 @@ jsVectorMap are loaded from a CDN, with a fixed version and an integrity check).
 
 If there is no data to calculate a value, a dash is shown instead of 0.
 
+**Simulated and real data.** The dashboard opens with the simulated visits of
+[`data/demo_analytics.json`](../../data/demo_analytics.json), and all its titles say "(simulated data)". The **Real data** button
+(`/dashboard?data=real`) shows the data of `analytics.json`. The page shows one or the other: the simulated visits are
+only read, and they are never added to the real ones. The only exception is the map, explained below.
+
+The file is created with `python -m scripts.generate_demo_data`, always with the same result. The searches are run with the real
+search engine, but the visitors, queries, search times, clicks and dwell times are invented. All the algorithms have the same rules for the
+clicks (including position bias), so **the differences between their MRR are random and do not say which one is
+better**. To disable the simulated visits, delete the file and restart the app: the dashboard will open with the real data.
+
 **One search is not one row.** The engine runs again with every filter change, reload or return to the results, so
 the rows are joined before counting (see [`grouping.py`](grouping.py)):
 
@@ -109,7 +119,7 @@ algorithms.
 
 **Map: proof of concept with simulated data.** We do not have visitors from several countries, so we invented the
 searches of [`data/demo_map_searches.json`](../../data/demo_map_searches.json) to show how the map works. The page
-says clearly that they are simulated. They are only used in the map: they are never saved in
+says clearly that they are simulated. They are only used in the map, also in the real data view if there are not enough real visitors: they are never saved in
 `analytics.json`, and they do not change any other number. **They are not results, so no conclusions can be made from them.**
 
 The simulated searches use the same calculation as the real ones (see [`country_metrics.py`](country_metrics.py)). Real

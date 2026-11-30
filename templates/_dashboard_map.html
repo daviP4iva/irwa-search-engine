@@ -1,7 +1,7 @@
 {# Map of the dashboard. Expects `map` (see myapp/analytics/country_metrics.py). #}
 <section class="dash-card" aria-labelledby="title-map">
-    <h3 id="title-map">Most searched word by country{% if map.simulated %} (simulated data){% endif %}</h3>
-    {% if map.simulated %}
+    <h3 id="title-map">Most searched word by country{% if map.simulated or dashboard.simulated %} (simulated data){% endif %}</h3>
+    {% if map.simulated and not dashboard.simulated %}
         <p class="dash-simulated"><strong>Simulated data.</strong> We invented these searches to show how the map
             works. They are not real users, they are not used in any other number of the dashboard, and
             no conclusions can be made from them.</p>

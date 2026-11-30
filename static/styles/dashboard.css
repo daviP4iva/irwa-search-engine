@@ -126,3 +126,18 @@
     .dash-map-layout { grid-template-columns: minmax(0, 1fr); }
     #country-map { height: 240px; }
 }
+
+/* switch between the simulated and the real data */
+.dash-views { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.dash-views a {
+    padding: 0.35rem 0.9rem;
+    border: 1px solid var(--dash-border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: var(--dash-text);
+}
+.dash-views a[aria-current="page"] {
+    color: #ffffff;
+    background: var(--dash-series-hover);
+    border-color: var(--dash-series-hover);
+}
