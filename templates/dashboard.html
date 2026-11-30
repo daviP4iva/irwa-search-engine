@@ -2,30 +2,103 @@
 {% block page_title %}{{ page_title }}{% endblock %}
 
 {% block header %}
-    <!-- Next tag loads Charts.js https://www.chartjs.org/docs/latest/ -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/css/jsvectormap.min.css"
+          integrity="sha384-3RT6/aAL0nKpqF8ldMoIrxz8OmRcPrKbR8MYXgvv2iKryEvn2vbfoI+FJbcpl+VW"
+          crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles/dashboard.css') }}">
+{% endblock %}
+
+{# the ranking selector is for the searches: here it would look like a filter of the charts #}
+{% block algo_selector %}{% endblock %}
+{% block container_class %}container-dashboard{% endblock %}
+
+{% macro indicators(items) %}
+    <dl class="dash-indicators">
+        {% for item in items %}
+            <div class="dash-indicator">
+                <dt>{{ item.label }}</dt>
+                <dd class="dash-value">{{ item.value }}</dd>
+                <dd class="dash-indicator-note">{{ item.note }}</dd>
+            </div>
+        {% endfor %}
+    </dl>
+{% endmacro %}
+
+{% macro cards(items) %}
+    <div class="dash-grid">
+        {% for card in items %}{% include "_dashboard_card.html" %}{% endfor %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+<div class="dashboard">
+    <h1>Analytics dashboard</h1>
+    <p class="dash-intro">How people search for products and use the website. Known bots are not recorded.
+        Reload the page to see new data.</p>
+
+    <h2>1. Overview</h2>
+    {{ indicators(dashboard.indicators) }}
+
+    <h2>2. Search quality</h2>
+    {{ cards(dashboard.quality) }}
+
+    <h2>3. What people want</h2>
+    {{ cards(dashboard.interests) }}
+
+    {% set missions = dashboard.missions %}
+    <section class="dash-card dash-missions" aria-labelledby="title-missions">
+        <h3 id="title-missions">Queries by mission</h3>
+        <p class="dash-what">A mission is a group of related searches of one visitor. Open one to see how
+            the query changed. The title is the most repeated word.</p>
+        {% if missions.total %}
+            <p class="dash-summary">{{ missions.total }} missions. Average searches per mission:
+                {{ missions.searches_per_mission }}. Missions in several sessions:
+                {{ missions.several_sessions_rate }}.
+                {% if missions.total > missions.missions|length %}These are the latest {{ missions.missions|length }}:{% endif %}</p>
+            {% for mission in missions.missions %}
+            <details class="dash-mission">
+                <summary><strong>{{ mission.word }}</strong>
+                    <span>{{ mission.queries|length }} search{{ 'es' if mission.queries|length != 1 }} ·
+                        {{ mission.sessions }} session{{ 's' if mission.sessions != 1 }} ·
+                        {{ mission.clicks }} click{{ 's' if mission.clicks != 1 }}</span></summary>
+                <ol>{% for query in mission.queries %}<li>{{ query }}</li>{% endfor %}</ol>
+            </details>
+            {% endfor %}
+        {% else %}
+            <p class="dash-empty">No data yet.</p>
+        {% endif %}
+        <p class="dash-note"><strong>How it is calculated:</strong> a search joins a mission of the last 30 days if
+            at least 25% of their combined words are the same (Jaccard) and the products are mainly from the same
+            sub-category. If one of them has no results, 50% is needed. Generic words like "women" are only used if
+            there are no others. Filter changes and repeats are not counted. Clicks are the ones in the list and
+            in the AI summary.</p>
+        <p class="dash-note"><strong>Limitations:</strong> the rule does not know the real goal of the user. It does
+            not detect synonyms, and it can join different goals that share words. The limits were not tuned.</p>
+    </section>
+
+    <h2>4. How people use the website</h2>
+    {{ indicators(dashboard.website) }}
+    {{ cards(dashboard.behaviour) }}
+
+    <h2>5. Searches by country</h2>
+    {% with map=dashboard.map, min_visitors=dashboard.min_visitors %}{% include "_dashboard_map.html" %}{% endwith %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="application/json" id="dashboard-charts">{{ dashboard.charts|tojson }}</script>
+    <!-- Chart.js https://www.chartjs.org/docs/3.6.2/ (if it cannot be loaded, the tables are still available) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.6.2/chart.min.js"
             integrity="sha512-tMabqarPtykgDtdtSqCL3uLVM0gS1ZkUAVhRFu1vSEFgvB73niFQWJuvviDyBGBH22Lcau4rHB5p2K2T0Xvr6Q=="
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script type="application/json" id="dashboard-map">{{ dashboard.map|tojson }}</script>
+    <!-- jsVectorMap https://jvm-docs.vercel.app/ (if it cannot be loaded, the list and the table are still available) -->
+    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/js/jsvectormap.min.js"
+            integrity="sha384-dUo4VnkPwa5iJ/udOYY1SRDya6+2CVXYRfing32kyXbeB6HePV/YmJ3EPPvYz/Sb"
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/maps/world.js"
+            integrity="sha384-QCoiowLYPphJpiHouJIJOUCcg6AxqnLAAyEjkZnJ7RQCpC3YY1kEX0PaOant/8kx"
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="{{ url_for('static', filename='js/map.js') }}"></script>
 {% endblock %}
-
-{% block content %}
-
-    <!--
-    Examples of what to show in Dashboard:
-
-    - Ranking of visited documents (from results page)
-    - Visitor's preferred browsers
-    - Visitor's city (from IP)
-    - preferred queries ranking
-    - preferred terms
-    - etc.
-
-    -->
-
-    <h3>Dashboard</h3>
-    <iframe src="/plot_number_of_views" width="600" height="400" style="border: none;"></iframe>
-
-
-{% endblock %}
-
-

@@ -9,7 +9,8 @@
     {% block header %}{% endblock %}
 </head>
 <body>
-<div class="container">
+<div class="container {% block container_class %}{% endblock %}">
+    {% block algo_selector %}
     <form class="algo-selector" method="GET" action="" aria-label="Ranking algorithm">
         <label for="algo-select">Ranking</label>
         <select id="algo-select" name="algo" class="form-control form-control-sm">
@@ -19,6 +20,7 @@
         </select>
         <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">OK</button></noscript>
     </form>
+    {% endblock %}
     <div class='header text-center'>
         <a href="/">
             <img src="{{ url_for('static', filename='logo.png') }}" width="100" alt="UPF logo"/>
@@ -32,9 +34,11 @@
         {% endblock %}
     </div>
     <hr>
-    <div class='centered'>Information Retrieval and Web Analytics</div>
+    <div class='centered'>Information Retrieval and Web Analytics &middot;
+        <a href="{{ url_for('dashboard') }}">Analytics dashboard</a></div>
 </div>
 <script src="{{ url_for('static', filename='js/search.js') }}"></script>
+<script src="{{ url_for('static', filename='js/track.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

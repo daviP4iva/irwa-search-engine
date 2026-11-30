@@ -111,6 +111,16 @@ Open Web app in your Browser:
 [http://127.0.0.1:8088/](http://127.0.0.1:8088/) or [http://localhost:8088/](http://localhost:8088/)
 
 
+## Web analytics
+The dashboard is at [http://localhost:8088/dashboard](http://localhost:8088/dashboard). It starts empty: use the website
+(search, change the ranking, open products and come back) and reload it to see the data.
+**The map is a proof of concept with simulated data**, because we do not have visitors from several countries.
+It is labelled in the page, and it is not used in any other number.
+
+The app saves the visits, searches, missions and clicks in `data/analytics.json`. The data model, the definitions, the metrics,
+the optional location of the visitors and the tests are explained in
+[myapp/analytics/README.md](myapp/analytics/README.md).
+
 ## Creating your own GitHub repo
 After creating the project and code in local computer...
 

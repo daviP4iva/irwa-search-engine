@@ -1,0 +1,65 @@
+{# Map of the dashboard. Expects `map` (see myapp/analytics/country_metrics.py). #}
+<section class="dash-card" aria-labelledby="title-map">
+    <h3 id="title-map">Most searched word by country{% if map.simulated %} (simulated data){% endif %}</h3>
+    {% if map.simulated %}
+        <p class="dash-simulated"><strong>Simulated data.</strong> We invented these searches to show how the map
+            works. They are not real users, they are not used in any other number of the dashboard, and
+            no conclusions can be made from them.</p>
+    {% endif %}
+    <p class="dash-what">Move the mouse over a country to see its most searched word. Click on it, or choose it in the
+        list, to see the top 5. A darker colour means more searches.</p>
+
+    {% if map.countries %}
+        <div class="dash-map-layout">
+            <div>
+                <div id="country-map" role="img"
+                     aria-label="World map of the searches. Use the list of countries or the table to see the same data."></div>
+                <ul class="dash-legend" aria-label="Number of searches of each colour">
+                    {% for item in map.legend %}
+                        <li><span class="dash-swatch dash-level-{{ item.level }}"></span>
+                            {{ item.low }}{% if item.high != item.low %}–{{ item.high }}{% endif %}</li>
+                    {% endfor %}
+                    <li><span class="dash-swatch dash-level-0"></span> Not shown</li>
+                </ul>
+            </div>
+            <div class="dash-country">
+                <label for="country-select">Country</label>
+                <select id="country-select" class="form-control form-control-sm">
+                    <option value="">Choose a country</option>
+                    {% for code, item in map.countries.items() %}
+                        <option value="{{ code }}">{{ item.country }}</option>
+                    {% endfor %}
+                </select>
+                <div id="country-words" aria-live="polite">
+                    <p class="dash-note">No country selected.</p>
+                </div>
+            </div>
+        </div>
+        <details class="dash-table">
+            <summary>Table of values</summary>
+            <div class="dash-scroll">
+                <table class="table table-sm">
+                    <thead><tr><th scope="col">Country</th><th scope="col">Searches</th>
+                        <th scope="col">Top 5 words (searches)</th></tr></thead>
+                    <tbody>
+                    {% for item in map.countries.values() %}
+                        <tr><td>{{ item.country }}</td><td>{{ item.searches }}</td>
+                            <td>{% for word in item.words %}{{ word.word }} ({{ word.searches }}){{ ', ' if not loop.last }}{% endfor %}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    {% else %}
+        <p class="dash-empty">No location data yet.</p>
+    {% endif %}
+
+    <p class="dash-note"><strong>How it is calculated:</strong> searches from each country that contain the word. Each
+        search counts once, without filter changes or repeats. Variants like "jean" and "jeans" are joined. The
+        country is obtained from the IP when the session starts. To protect privacy, only countries with at
+        least {{ min_visitors }} visitors are shown. The map uses real data if a country has enough visitors. If not,
+        it uses the simulated data. The two are never mixed, and both use the same calculation.</p>
+    <p class="dash-note"><strong>Limitations:</strong> the country of an IP can be wrong, for example with a VPN. Local
+        visits have no country. Countries with more visitors have more searches, so the colour does not mean
+        that each person searches more.</p>
+</section>

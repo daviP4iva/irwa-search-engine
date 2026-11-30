@@ -51,7 +51,8 @@
         <div class="result-links">
             <a href="{{ item.details_url }}">View details</a>
             {% if item.url %}
-                <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer"
+                   data-original-website data-pid="{{ item.pid }}" data-search-id="{{ search_id }}">
                     View on original website &#8599;</a>
             {% endif %}
             {% if item.seller %}<span class="text-muted">Sold by {{ item.seller }}</span>{% endif %}

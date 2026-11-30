@@ -1,13 +1,18 @@
+import math
 import os
+from collections import Counter
 from json import JSONEncoder
 
-import httpagentparser  # for getting the user agent as json
-from flask import Flask, render_template, session, redirect, url_for
+from flask import Flask, g, render_template, session, redirect, url_for
 from flask import request
 
-from myapp.analytics.analytics_data import AnalyticsData, ClickedDoc
+from myapp.analytics.analytics_data import AnalyticsData
+from myapp.analytics.country_metrics import load_demo_searches
+from myapp.analytics.dashboard import build_dashboard
+from myapp.analytics.storage import JsonStorage
+from myapp.analytics.tracking import init_tracking, results_url
+from myapp.analytics.user_context import GeoLocator
 from myapp.search.load_corpus import load_corpus
-from myapp.search.objects import Document, StatsDocument
 from myapp.search.search_engine import SearchEngine, SORT_OPTIONS, DEFAULT_SORT
 from myapp.search.algorithms import ALGORITHMS, DEFAULT_ALGORITHM
 from myapp.core.preprocess import MISSING
@@ -23,16 +28,18 @@ _default.default = JSONEncoder().default
 JSONEncoder.default = _default
 # end lines ***for using method to_json in objects ***
 
+MAX_QUERY_LENGTH = 200  # same limit as the search box
+
 
 # instantiate the Flask application
 app = Flask(__name__)
 
 # random 'secret_key' is used for persisting data in secure cookie
 app.secret_key = os.getenv("SECRET_KEY")
+if not app.secret_key:
+    raise RuntimeError("SECRET_KEY is missing: copy .env.example to .env and fill it in")
 # open browser dev tool to see the cookies
 app.config["SESSION_COOKIE_NAME"] = os.getenv("SESSION_COOKIE_NAME", "irwa_session")
-# instantiate our in memory persistence
-analytics_data = AnalyticsData()
 # instantiate RAG generator
 rag_generator = RAGGenerator()
 
@@ -43,6 +50,15 @@ file_path = path + "/" + os.getenv("DATA_FILE_PATH")
 corpus = load_corpus(file_path)
 # Log first element of corpus to verify it loaded correctly:
 print("\nCorpus is loaded... \n First element:\n", list(corpus.values())[0])
+
+# analytics tables: kept in memory and saved to a JSON file
+analytics_data = AnalyticsData(
+    JsonStorage(os.path.join(path, os.getenv("ANALYTICS_FILE_PATH") or "data/analytics.json")),
+    geo=GeoLocator(os.path.join(path, os.environ["GEOIP_DB_PATH"]) if os.getenv("GEOIP_DB_PATH") else None),
+)
+init_tracking(app, analytics_data, corpus)
+# simulated searches: only for the map of the dashboard, never mixed with the real data
+demo_map_searches = load_demo_searches(os.path.join(path, "data", "demo_map_searches.json"))
 
 # instantiate our search engine: builds the inverted index and the ranking statistics once
 search_engine = SearchEngine(corpus)
@@ -73,20 +89,6 @@ def inject_algorithms():
 # Home URL "/"
 @app.route('/')
 def index():
-    print("starting home url /...")
-
-    # flask server creates a session by persisting a cookie in the user's browser.
-    # the 'session' object keeps data between multiple requests. Example:
-    session['some_var'] = "Some value that is kept in session"
-
-    user_agent = request.headers.get('User-Agent')
-    print("Raw user browser:", user_agent)
-
-    user_ip = request.remote_addr
-    agent = httpagentparser.detect(user_agent)
-
-    print("Remote IP: {} - JSON user browser {}".format(user_ip, agent))
-    print(session)
     return render_template('index.html', page_title="Welcome")
 
 
@@ -98,6 +100,8 @@ def _parse_number(name, lo=None, hi=None):
     try:
         value = float(raw)
     except ValueError:
+        return None
+    if not math.isfinite(value):  # float() also accepts "nan" and "inf"
         return None
     if (lo is not None and value < lo) or (hi is not None and value > hi):
         return None
@@ -112,15 +116,13 @@ def search():
     # shared and reached with the browser's Back button without re-submitting a form.
     # (request.values also accepts the legacy POST form field for compatibility.)
     search_query = (request.values.get('q') or request.values.get('search-query') or '').strip()
+    search_query = search_query[:MAX_QUERY_LENGTH].strip()
 
     # server-side guard: never run the engine with an empty query
     if not search_query:
         return redirect(url_for('index'))
 
-    session['last_search_query'] = search_query
-    session['last_search_url'] = request.full_path  # for the "Back to results" link of the details page
-
-    search_id = analytics_data.save_query_terms(search_query)
+    search_id = analytics_data.new_id()
 
     # Optional filters (rating, price) and ordering, also taken from the URL
     filters = {
@@ -141,19 +143,33 @@ def search():
                                     algorithm=algorithm, **filters)
     results = response.results
 
+    # store the search before calling the RAG, which is slow and could fail
+    root_search_id = search_id
+    if g.analytics_session:
+        categories = Counter(doc.sub_category for doc in results if doc.sub_category)
+        saved_search = analytics_data.record_search(
+            search_id, g.analytics_session.session_id, search_query,
+            result_pids=[doc.pid for doc in results], total_found=response.total_found,
+            match_mode=response.match_mode, ignored_words=response.ignored_terms,
+            search_time_ms=round(response.elapsed_ms, 2),
+            main_sub_category=categories.most_common(1)[0][0] if categories else None,
+            sort_by=sort_by, algorithm=algorithm, **filters)
+        root_search_id = saved_search.root_search_id
+
     # generate RAG response based on user query and retrieved results
     # (the search context -- AND/OR match, ignored words, filters and sort -- is passed to the prompt)
     rag_response = rag_generator.generate_response(search_query, response, filters=filters, sort_by=sort_by)
     print("RAG response:", rag_response)
+    if g.analytics_session:
+        picks = [rag_response[name] for name in ("best", "alternative") if rag_response.get(name)]
+        analytics_data.record_rag(search_id, rag_response["status"], [pick["pid"] for pick in picks])
 
     found_count = response.total_found
-    session['last_found_count'] = found_count
-
-    print(session)
 
     return render_template('results.html', results_list=results, page_title="Results",
                            found_counter=found_count, rag_response=rag_response,
-                           search_query=search_query, filters=filters, sort_by=sort_by,
+                           search_query=search_query, search_id=search_id, root_search_id=root_search_id,
+                           filters=filters, sort_by=sort_by,
                            sort_options=SORT_OPTIONS, response=response)
 
 
@@ -165,14 +181,15 @@ def doc_details():
     if doc is None:
         return render_template('not_found.html', page_title="Product not found", pid=clicked_doc_id), 404
 
-    # where the click came from (passed by the results page)
-    search_id = request.args.get("search_id")
-    rank = request.args.get("rank", type=int)
-    print("click in id={} (search_id={}, rank={})".format(clicked_doc_id, search_id, rank))
-
-    # store data in statistics table 1
-    analytics_data.fact_clicks[clicked_doc_id] = analytics_data.fact_clicks.get(clicked_doc_id, 0) + 1
-    print("fact_clicks count for id={} is {}".format(clicked_doc_id, analytics_data.fact_clicks[clicked_doc_id]))
+    # store the click. The search id comes from the URL, so record_click() checks it
+    # and takes the rank from the results saved for that search
+    click, clicked_search = None, None
+    if g.analytics_session:
+        click = analytics_data.record_click(
+            g.analytics_session.session_id, doc.pid, doc.title,
+            search_id=request.args.get("search_id"), from_ai=request.args.get("source") == "rag")
+        # search of this click: "Back to results" is correct even with several tabs open
+        clicked_search = analytics_data.searches.get(click.search_id)
 
     # attributes table: every product_details entry with a real value
     details = []
@@ -182,8 +199,10 @@ def doc_details():
             details.append((key, text))
 
     return render_template('doc_details.html', page_title=doc.title, doc=doc, details=details,
-                           rank=rank, back_url=session.get('last_search_url'),
-                           last_query=session.get('last_search_query'))
+                           click=click, rank=click.rank if click else None,
+                           root_search_id=clicked_search.root_search_id if clicked_search else None,
+                           back_url=results_url(clicked_search),
+                           last_query=clicked_search.query if clicked_search else None)
 
 
 def image_size(url, size=832):
@@ -196,42 +215,16 @@ app.jinja_env.filters['image_size'] = image_size
 
 @app.route('/stats', methods=['GET'])
 def stats():
-    """
-    Show simple statistics example. ### Replace with yourdashboard ###
-    :return:
-    """
-
-    docs = []
-    for doc_id in analytics_data.fact_clicks:
-        row: Document = corpus[doc_id]
-        count = analytics_data.fact_clicks[doc_id]
-        doc = StatsDocument(pid=row.pid, title=row.title, description=row.description, url=row.url, count=count)
-        docs.append(doc)
-    
-    # simulate sort by ranking
-    docs.sort(key=lambda doc: doc.count, reverse=True)
-    return render_template('stats.html', clicks_data=docs)
+    """Old example page, replaced by the dashboard."""
+    return redirect(url_for('dashboard'))
 
 
 @app.route('/dashboard', methods=['GET'])
 def dashboard():
-    visited_docs = []
-    for doc_id in analytics_data.fact_clicks.keys():
-        d: Document = corpus[doc_id]
-        doc = ClickedDoc(doc_id, d.description, analytics_data.fact_clicks[doc_id])
-        visited_docs.append(doc)
-
-    # simulate sort by ranking
-    visited_docs.sort(key=lambda doc: doc.counter, reverse=True)
-
-    for doc in visited_docs: print(doc)
-    return render_template('dashboard.html', visited_docs=visited_docs)
-
-
-# New route added for generating an examples of basic Altair plot (used for dashboard)
-@app.route('/plot_number_of_views', methods=['GET'])
-def plot_number_of_views():
-    return analytics_data.plot_number_of_views()
+    """Analytics dashboard, calculated with the current data each time the page is opened."""
+    content = build_dashboard(analytics_data, corpus, search_engine.available_algorithms(), SORT_OPTIONS,
+                              demo_map_searches)
+    return render_template('dashboard.html', page_title="Analytics dashboard", dashboard=content)
 
 
 if __name__ == "__main__":

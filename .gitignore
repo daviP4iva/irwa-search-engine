@@ -138,3 +138,10 @@ irwa_env/
 
 # local virtualenv
 irwa_venv/
+
+# analytics data of real visitors (private)
+data/analytics.json
+data/.analytics-*.tmp
+# GeoIP database
+*.mmdb
+.coverage

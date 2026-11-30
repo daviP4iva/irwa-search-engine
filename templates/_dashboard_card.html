@@ -1,0 +1,37 @@
+{# One card of the dashboard. Expects `card` (see myapp/analytics/dashboard.py). #}
+<section class="dash-card{% if card.wide %} dash-wide{% endif %}" aria-labelledby="title-{{ card.id }}">
+    <h3 id="title-{{ card.id }}">{{ card.title }}</h3>
+    <p class="dash-what">{{ card.what }}</p>
+
+    {% if card.warning %}<p class="dash-warning"><strong>Note:</strong> {{ card.warning }}</p>{% endif %}
+    {% if card.chart %}
+        <div class="dash-chart dash-{{ card.chart.kind }}" style="--items: {{ card.chart.labels|length }}">
+            <canvas id="chart-{{ card.id }}" role="img"
+                    aria-label="{{ card.title }}. The values are in the table below."></canvas>
+        </div>
+    {% elif not card.table_only or not card.rows %}
+        <p class="dash-empty">No data yet.</p>
+    {% endif %}
+    {% if card.summary and card.chart %}<p class="dash-summary">{{ card.summary }}</p>{% endif %}
+
+    {% if card.rows %}
+    <details class="dash-table" {% if card.table_open %}open{% endif %}>
+        <summary>Table of values</summary>
+        <div class="dash-scroll">
+            <table class="table table-sm">
+                <thead><tr>{% for header in card.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                {% for row in card.rows %}
+                    <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% elif card.empty_table and card.chart %}
+        <p class="dash-summary">{{ card.empty_table }}</p>
+    {% endif %}
+
+    <p class="dash-note"><strong>How it is calculated:</strong> {{ card.how }}</p>
+    <p class="dash-note"><strong>Limitations:</strong> {{ card.limits }}</p>
+</section>

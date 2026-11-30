@@ -14,14 +14,14 @@
     {% if rag.best %}
         <div class="rag-pick">
             <span class="rag-pick-label">Best option</span>
-            <a href="{{ rag.best.details_url }}">{{ rag.best.title }}</a>
+            <a href="{{ rag.best.details_url }}&source=rag">{{ rag.best.title }}</a>
             <p class="mb-0">{{ rag.best.reason }}</p>
         </div>
     {% endif %}
     {% if rag.alternative %}
         <div class="rag-pick">
             <span class="rag-pick-label">Alternative</span>
-            <a href="{{ rag.alternative.details_url }}">{{ rag.alternative.title }}</a>
+            <a href="{{ rag.alternative.details_url }}&source=rag">{{ rag.alternative.title }}</a>
             <p class="mb-0">{{ rag.alternative.reason }}</p>
         </div>
     {% endif %}

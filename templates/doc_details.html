@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block page_title %}{{ page_title }}{% endblock %}
 {% block content %}
+{% if click %}
+<div id="track-details" data-click-id="{{ click.click_id }}" data-pid="{{ doc.pid }}"
+     data-root-search-id="{{ root_search_id or '' }}" hidden></div>
+{% endif %}
 <div class="details-topbar">
     {% if back_url %}
         <a href="{{ back_url }}">&larr; Back to results{% if last_query %} for "{{ last_query }}"{% endif %}</a>

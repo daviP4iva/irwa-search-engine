@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block page_title %}{{ page_title }}{% endblock %}
 {% block content %}
+    <div id="track-results" data-root-search-id="{{ root_search_id }}" hidden></div>
     <div class="search-results-bar">
         {% with show_filters=True %}{% include "_search_box.html" %}{% endwith %}
     </div>
