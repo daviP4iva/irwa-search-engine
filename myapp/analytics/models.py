@@ -1,12 +1,11 @@
 """
-Rows of the analytics tables. Tables are linked by ids:
+Rows of the analytics tables, linked by ids:
 
     Visitor --< Session --< Search >-- Mission      (A --< B: one A has many B)
-       |           `------< Click  >-- Search       (the search of a click is optional)
+       |           `------< Click  >-- Search       (optional)
        `------< Mission
 
-Products are not copied here: `pid` points to the corpus.
-All the times are UTC texts in ISO 8601 format. None means "unknown", never 0.
+`pid` points to the corpus. Times are UTC ISO 8601 texts; None means unknown.
 """
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -22,7 +21,7 @@ class Visitor:
 
 @dataclass(frozen=True)
 class Session:
-    """Physical session: activity of a visitor without a pause of more than 30 minutes."""
+    """Physical session: activity without a pause of more than 30 minutes."""
     session_id: str
     visitor_id: str
     started_at: str
@@ -37,7 +36,7 @@ class Session:
 
 @dataclass(frozen=True)
 class Mission:
-    """Logical session: related searches of a visitor. It can continue in later sessions."""
+    """Logical session: related searches; it can span several sessions."""
     mission_id: str
     visitor_id: str
     started_at: str
@@ -47,7 +46,7 @@ class Mission:
 
 @dataclass(frozen=True)
 class Search:
-    """One execution of the search engine: what was asked and what was shown."""
+    """One run of the search engine: what was asked and what was shown."""
     search_id: str
     session_id: str
     mission_id: str
@@ -62,8 +61,8 @@ class Search:
     max_price: Optional[float]
     sort_by: str
     algorithm: str
-    result_pids: List[str]            # products shown, in order: the first one has rank 1
-    total_found: int                  # matching products, including those not shown
+    result_pids: List[str]            # products shown, rank 1 first
+    total_found: int                  # all matching products
     match_mode: str                   # and | or | none
     main_sub_category: Optional[str]  # most common sub-category of the products shown
     ignored_words: List[str]          # words of the query that are not in the catalogue
@@ -75,12 +74,9 @@ class Search:
 
 @dataclass(frozen=True)
 class Click:
-    """A product opened in our details page, or in the original website from the list of results.
+    """A product opened from our site.
 
-    `search_id` and `rank` also say where the click was made:
-        both have a value          -> list of results
-        search_id without rank     -> AI summary, because it is not a position of the list
-        none of them has a value   -> direct link, or a search that is not known
+    search_id + rank -> results list; search_id only -> AI summary; neither -> direct link.
     """
     click_id: str
     session_id: str
@@ -89,4 +85,4 @@ class Click:
     product_name: str
     rank: Optional[int]
     clicked_at: str
-    dwell_ms: Optional[int] = None    # from opening the product to coming back to the results
+    dwell_ms: Optional[int] = None    # from opening the product to returning to the results

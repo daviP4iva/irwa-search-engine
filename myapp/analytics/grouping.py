@@ -1,11 +1,9 @@
 """
-Prepares the stored tables for the metrics: puts them in order and joins the repeated searches.
+Orders the stored tables and joins repeated searches for the metrics.
 
-The engine runs again with every filter change, reload or return to the results, so one row of
-`searches` is not always one search of the user. There are two ways of joining them:
-  - by_search:  the query with all its filter changes and repeats. Used for the user's behaviour.
-  - by_ranking: the same, but only with equal filters, order and algorithm, so all the rows
-                show the same list of products. Used to compare the algorithms.
+The engine runs again on every filter change, reload or return, so rows are joined:
+  - by_search:  query with all its filter changes and repeats (user behaviour).
+  - by_ranking: only rows with equal filters, order and algorithm (algorithm comparison).
 """
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Hashable, List, Optional, Set

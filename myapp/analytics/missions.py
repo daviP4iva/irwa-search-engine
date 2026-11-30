@@ -1,15 +1,11 @@
 """
-Rule that groups the searches of a visitor into missions (logical sessions).
+Groups the searches of a visitor into missions (logical sessions).
 
-A search joins a mission if it is similar to ANY of its searches, not only to the last one,
-because people switch between topics. Two searches are similar if:
-  - their products have the same main sub-category and the Jaccard overlap of their terms
-    is at least 0.25, or
-  - one of them has no sub-category (no results) and the overlap is at least 0.5.
-Words like "women" do not say what the user wants, so they are ignored if there are others.
-
-The rule makes mistakes (e.g. synonyms are not detected). The queries are stored, so the missions
-can be calculated again if the rule changes.
+A search joins a mission if it is similar to ANY of its searches:
+  - same main sub-category and Jaccard overlap of terms >= 0.25, or
+  - one has no sub-category (no results) and overlap >= 0.5.
+Generic words like "women" are ignored if there are others. Synonyms are not detected;
+missions can be recalculated because the queries are stored.
 """
 from datetime import timedelta
 from typing import Dict, FrozenSet, Iterable, Optional
@@ -42,9 +38,9 @@ def similarity(a: FrozenSet[str], b: FrozenSet[str],
 
 def find_mission(query: str, category: Optional[str],
                  recent_searches: Iterable[Search]) -> Optional[str]:
-    """Id of the mission with the most similar search (the latest one if there is a tie), or None.
+    """Mission with the most similar search (the latest on ties), or None.
 
-    :param recent_searches: searches of the visitor in open missions, from oldest to newest
+    :param recent_searches: searches of the visitor in open missions, oldest first
     """
     best_id, best_score = None, 0.0
     current = key_terms(query)
@@ -57,10 +53,7 @@ def find_mission(query: str, category: Optional[str],
 
 
 def top_word(searches: Iterable[Search]) -> str:
-    """Most repeated word of a mission, as the user typed it. Ties: the latest word.
-
-    Filter changes and repeats are not counted, because the user did not type the query again.
-    """
+    """Most typed word of a mission (the latest on ties); filter changes and repeats are not counted."""
     counts: Dict[str, int] = {}
     last_seen: Dict[str, int] = {}
     typed: Dict[str, str] = {}

@@ -19,54 +19,47 @@ from myapp.search.algorithms import ALGORITHMS, DEFAULT_ALGORITHM
 from myapp.core.preprocess import MISSING
 from myapp.generation.rag import RAGGenerator
 from dotenv import load_dotenv
-load_dotenv()  # take environment variables from .env
+load_dotenv()
 
 
-# *** for using method to_json in objects ***
+# lets json use the to_json() method of our objects
 def _default(self, obj):
     return getattr(obj.__class__, "to_json", _default.default)(obj)
 _default.default = JSONEncoder().default
 JSONEncoder.default = _default
-# end lines ***for using method to_json in objects ***
 
-MAX_QUERY_LENGTH = 200  # same limit as the search box
+MAX_QUERY_LENGTH = 200  # same as the search box
 
 
-# instantiate the Flask application
 app = Flask(__name__)
 
-# random 'secret_key' is used for persisting data in secure cookie
 app.secret_key = os.getenv("SECRET_KEY")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is missing: copy .env.example to .env and fill it in")
-# open browser dev tool to see the cookies
 app.config["SESSION_COOKIE_NAME"] = os.getenv("SESSION_COOKIE_NAME", "irwa_session")
-# instantiate RAG generator
 rag_generator = RAGGenerator()
 
-# load documents corpus into memory.
 full_path = os.path.realpath(__file__)
 path, filename = os.path.split(full_path)
 file_path = path + "/" + os.getenv("DATA_FILE_PATH")
 corpus = load_corpus(file_path)
-# Log first element of corpus to verify it loaded correctly:
 print("\nCorpus is loaded... \n First element:\n", list(corpus.values())[0])
 
-# analytics tables: kept in memory and saved to a JSON file
+# analytics: in memory, saved to a JSON file
 analytics_data = AnalyticsData(
     JsonStorage(os.path.join(path, os.getenv("ANALYTICS_FILE_PATH") or "data/analytics.json")),
     geo=GeoLocator(os.path.join(path, os.environ["GEOIP_DB_PATH"]) if os.getenv("GEOIP_DB_PATH") else None),
 )
 init_tracking(app, analytics_data, corpus)
-# simulated data: only for the dashboard, never mixed with the real data
+# simulated data for the dashboard, never mixed with the real data
 demo_tables = load_demo_tables(os.path.join(path, "data", "demo_analytics.json"))
 demo_map_searches = load_demo_searches(os.path.join(path, "data", "demo_map_searches.json"))
 
-# instantiate our search engine: builds the inverted index and the ranking statistics once
+# builds the index and ranking statistics once
 search_engine = SearchEngine(corpus)
 
 
-# ---------- ranking algorithm selector (header, top right) ----------
+# ---------- ranking selector (header) ----------
 
 def current_algorithm():
     algorithm = session.get('algorithm', DEFAULT_ALGORITHM)
@@ -75,7 +68,7 @@ def current_algorithm():
 
 @app.before_request
 def remember_algorithm():
-    """Any page accepts ?algo=<key>: the choice is stored in the session and used by every next search."""
+    """?algo=<key> on any page saves the ranking in the session."""
     algorithm = request.args.get('algo')
     if algorithm in search_engine.available_algorithms():
         session['algorithm'] = algorithm
@@ -88,14 +81,13 @@ def inject_algorithms():
             'default_algorithm': DEFAULT_ALGORITHM}
 
 
-# Home URL "/"
 @app.route('/')
 def index():
     return render_template('index.html', page_title="Welcome")
 
 
 def _parse_number(name, lo=None, hi=None):
-    """Read an optional numeric URL parameter; returns None if missing, invalid or out of range."""
+    """Optional numeric URL parameter, None if missing, invalid or out of range."""
     raw = (request.values.get(name) or '').strip()
     if not raw:
         return None
@@ -103,7 +95,7 @@ def _parse_number(name, lo=None, hi=None):
         value = float(raw)
     except ValueError:
         return None
-    if not math.isfinite(value):  # float() also accepts "nan" and "inf"
+    if not math.isfinite(value):  # rejects nan / inf
         return None
     if (lo is not None and value < lo) or (hi is not None and value > hi):
         return None
@@ -112,21 +104,18 @@ def _parse_number(name, lo=None, hi=None):
 
 @app.route('/search', methods=['GET', 'POST'])
 def search():
-    """Search action: read the query typed in the UI and pass it to the engine's search function."""
-    
-    # The query arrives in the URL (?q=...) so results pages can be bookmarked,
-    # shared and reached with the browser's Back button without re-submitting a form.
-    # (request.values also accepts the legacy POST form field for compatibility.)
+    """Search action: passes the query and filters to the search engine."""
+    # GET ?q=... so results can be bookmarked; the old POST field still works
     search_query = (request.values.get('q') or request.values.get('search-query') or '').strip()
     search_query = search_query[:MAX_QUERY_LENGTH].strip()
 
-    # server-side guard: never run the engine with an empty query
+    # never search an empty query
     if not search_query:
         return redirect(url_for('index'))
 
     search_id = analytics_data.new_id()
 
-    # Optional filters (rating, price) and ordering, also taken from the URL
+    # filters and order from the URL
     filters = {
         'min_rating': _parse_number('min_rating', lo=0, hi=5),
         'min_price': _parse_number('min_price', lo=0),
@@ -138,14 +127,13 @@ def search():
     sort_by = request.values.get('sort', DEFAULT_SORT)
     if sort_by not in SORT_OPTIONS:
         sort_by = DEFAULT_SORT
-    # ranking algorithm chosen in the selector of the header (kept in the session)
     algorithm = current_algorithm()
 
     response = search_engine.search(search_query, search_id, sort_by=sort_by,
                                     algorithm=algorithm, **filters)
     results = response.results
 
-    # store the search before calling the RAG, which is slow and could fail
+    # save the search before the RAG call (slow, can fail)
     root_search_id = search_id
     if g.analytics_session:
         categories = Counter(doc.sub_category for doc in results if doc.sub_category)
@@ -158,8 +146,7 @@ def search():
             sort_by=sort_by, algorithm=algorithm, **filters)
         root_search_id = saved_search.root_search_id
 
-    # generate RAG response based on user query and retrieved results
-    # (the search context -- AND/OR match, ignored words, filters and sort -- is passed to the prompt)
+    # AI summary; the search context goes into the prompt
     rag_response = rag_generator.generate_response(search_query, response, filters=filters, sort_by=sort_by)
     print("RAG response:", rag_response)
     if g.analytics_session:
@@ -183,17 +170,16 @@ def doc_details():
     if doc is None:
         return render_template('not_found.html', page_title="Product not found", pid=clicked_doc_id), 404
 
-    # store the click. The search id comes from the URL, so record_click() checks it
-    # and takes the rank from the results saved for that search
+    # record_click() validates the search id from the URL and takes the rank from that search
     click, clicked_search = None, None
     if g.analytics_session:
         click = analytics_data.record_click(
             g.analytics_session.session_id, doc.pid, doc.title,
             search_id=request.args.get("search_id"), from_ai=request.args.get("source") == "rag")
-        # search of this click: "Back to results" is correct even with several tabs open
+        # used for "Back to results" (works with several tabs)
         clicked_search = analytics_data.searches.get(click.search_id)
 
-    # attributes table: every product_details entry with a real value
+    # attributes with a real value
     details = []
     for key, value in (doc.product_details or {}).items():
         text = " ".join(str(value).split())
@@ -208,7 +194,7 @@ def doc_details():
 
 
 def image_size(url, size=832):
-    """Product images are stored at 128x128; the same CDN serves bigger versions (416, 832...)."""
+    """Bigger version of a 128x128 product image (same CDN)."""
     return (url or "").replace("/image/128/128/", "/image/{0}/{0}/".format(size))
 
 
@@ -223,8 +209,7 @@ def stats():
 
 @app.route('/dashboard', methods=['GET'])
 def dashboard():
-    """Analytics dashboard, calculated again each time the page is opened.
-    It shows the simulated data, or the real data with ?data=real. They are never mixed."""
+    """Analytics dashboard, computed on each visit: simulated data, or real data with ?data=real."""
     simulated = show_simulated(request.args.get('data'), demo_tables is not None)
     content = build_dashboard(demo_tables if simulated else analytics_data, corpus,
                               search_engine.available_algorithms(), SORT_OPTIONS,

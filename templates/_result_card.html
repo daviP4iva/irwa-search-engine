@@ -1,4 +1,4 @@
-{# One search result. Expects `item` (Document with ranking/details_url) and `position` (1-based rank). #}
+{# One result: `item` and its `position`. #}
 <article class="result-card{% if item.out_of_stock %} is-out-of-stock{% endif %}">
     <div class="result-rank" title="Position in the ranking (score {{ '%.3f'|format(item.ranking or 0) }})">{{ position }}</div>
 

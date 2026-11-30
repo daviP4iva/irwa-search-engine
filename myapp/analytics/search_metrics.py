@@ -43,14 +43,13 @@ def _comparable(rankings: List[SearchGroup]) -> List[SearchGroup]:
 
 
 def algorithm_comparison(rankings: List[SearchGroup], labels: Mapping[str, str]) -> List[Dict[str, Any]]:
-    """
-    Compare the algorithms with the position of the first click in the list of results.
+    """Compare the algorithms by the position of the first click.
 
-    MRR = mean of 1 / rank of the first click, and 0 for the searches without clicks.
-    The average position ignores the searches without clicks, so it is not enough alone.
+    MRR = mean of 1/rank of the first click (0 without clicks). The average position
+    ignores searches without clicks.
 
-    :param rankings: groups made with by_ranking
-    :param labels: names of the algorithms, in the order in which they are shown
+    :param rankings: groups from by_ranking
+    :param labels: algorithm names, in display order
     """
     comparable = _comparable(rankings)
     unknown = sorted({group.first.algorithm for group in comparable} - set(labels))
@@ -85,7 +84,7 @@ def search_outcomes(searches: List[SearchGroup]) -> Dict[str, Any]:
     outcomes = Counter(_outcome(group) for group in searches)
     failed = Counter((" ".join(group.first.query.casefold().split()), _outcome(group))
                      for group in searches if _outcome(group) != CLICKED)
-    # most frequent first. If there is a tie: the ones without results, and alphabetical order
+    # most frequent first; ties: no results first, then alphabetical
     ordered = sorted(failed.items(), key=lambda item: (-item[1], item[0][1] != NO_RESULTS, item[0][0]))
     return {
         "no_results": outcomes[NO_RESULTS],
@@ -97,7 +96,7 @@ def search_outcomes(searches: List[SearchGroup]) -> Dict[str, Any]:
 
 
 def dwell_times(tables: Tables) -> Dict[str, Any]:
-    """Dwell time of the products opened from a search. Not measured (None) is not the same as 0."""
+    """Dwell time of products opened from a search (None = not measured, not 0)."""
     clicks = [click for click in tables.clicks if click.search_id]
     seconds = [c.dwell_ms / 1000 for c in clicks if c.dwell_ms is not None]
     counts = Counter(next(label for label, limit in DWELL_BUCKETS if value < limit)

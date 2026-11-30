@@ -10,17 +10,11 @@
     text-align: center;
 }
 
-/*.btn-primary {*/
-/*    background-color: #c8102e;*/
-/*    border: #c8102e;*/
-/*}*/
-
 .btn-primary,
 .btn-primary:active,
 .btn-primary:focus,
 .btn-primary:hover,
 .btn-primary:not(:disabled):not(.disabled):active {
-    /*color: #ffffff;*/
     background-color: #c8102e;
     border-color: #c8102e;
 }
@@ -104,7 +98,7 @@ input[type=submit]:hover {
     border-radius: 0 24px 24px 0;
 }
 
-/* Search box on top of the results page */
+/* Search box on the results page */
 .search-results-bar {
     max-width: 584px;
     margin: 0 auto 1rem auto;
@@ -480,7 +474,7 @@ input[type=submit]:hover {
     .details-image { height: 300px; }
 }
 
-/* Ranking algorithm selector (top right of every page) */
+/* Ranking selector */
 .algo-selector {
     display: flex;
     justify-content: flex-end;

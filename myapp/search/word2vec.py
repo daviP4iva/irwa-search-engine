@@ -1,12 +1,8 @@
 """
-Word2vec (CBOW + negative sampling) implemented with numpy, same as the Part 3 notebook
-(same hyper-parameters and seed, so it produces the same vectors).
+Word2vec (CBOW + negative sampling) with numpy, same settings and seed as Part 3.
+Trained once (a few minutes) and saved to data/word2vec_vectors.npz, which the app loads.
 
-Training takes a few minutes, so it is NOT done when the web app starts: the vectors are trained
-once and saved to data/word2vec_vectors.npz, which the app loads at start-up.
-
-Train / re-train the vectors (from the project root):
-    python -m myapp.search.word2vec
+Retrain from the project root:  python -m myapp.search.word2vec
 """
 import os
 import time
@@ -17,11 +13,11 @@ import numpy as np
 
 DIM = 100        # vector size
 WINDOW = 5       # words each side
-MIN_COUNT = 5    # words that appear less than this are ignored
+MIN_COUNT = 5    # rarer words are ignored
 NEG = 5          # negative samples
 EPOCHS = 10
 BATCH = 256
-LR = 0.05        # decreases linearly every step
+LR = 0.05        # decreases linearly
 SEED = 42
 
 DEFAULT_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "data", "word2vec_vectors.npz")
@@ -32,7 +28,7 @@ def _sigmoid(x):
 
 
 def _get_contexts(word_ids, docs):
-    """ids of the 2*WINDOW words around each word (only inside the same product), -1 if none."""
+    """Context word ids within the same product, -1 if none."""
     n = len(word_ids)
     ctx = np.full((n, 2 * WINDOW), -1)
     col = 0
@@ -42,7 +38,7 @@ def _get_contexts(word_ids, docs):
         shifted = np.roll(word_ids, -off)
         shifted_doc = np.roll(docs, -off)
         if off > 0:
-            shifted_doc[-off:] = -1  # roll wraps around the end, we don't want that
+            shifted_doc[-off:] = -1  # undo the wrap-around of roll
         else:
             shifted_doc[:-off] = -1
         ctx[:, col] = np.where(shifted_doc == docs, shifted, -1)
@@ -51,10 +47,7 @@ def _get_contexts(word_ids, docs):
 
 
 def train_word2vec(doc_terms: List[List[str]], log=print) -> Tuple[List[str], np.ndarray]:
-    """
-    :param doc_terms: preprocessed terms of every product (title + description + attributes), in corpus order
-    :return: (vocabulary, W_in) -- W_in[i] is the embedding of vocab[i]
-    """
+    """Returns (vocab, W_in), where W_in[i] is the vector of vocab[i]."""
     rng = np.random.default_rng(SEED)
 
     word_counts = Counter(t for terms in doc_terms for t in terms)
@@ -63,7 +56,7 @@ def train_word2vec(doc_terms: List[List[str]], log=print) -> Tuple[List[str], np
     V = len(vocab)
     freq = np.array([word_counts[w] for w in vocab], dtype=float)
 
-    # whole corpus as a list of ids + the product each word belongs to
+    # corpus as word ids + product of each word
     ids, doc_of_word = [], []
     for d, terms in enumerate(doc_terms):
         for t in terms:
@@ -74,7 +67,7 @@ def train_word2vec(doc_terms: List[List[str]], log=print) -> Tuple[List[str], np
     doc_of_word = np.array(doc_of_word)
     log("word2vec: vocabulary {} | words in the corpus {}".format(V, len(ids)))
 
-    # negatives ~ freq^0.75, subsampling of very frequent words
+    # negatives ~ freq^0.75; subsample frequent words
     neg_probs = freq ** 0.75
     neg_probs = neg_probs / neg_probs.sum()
     threshold = 0.001 * freq.sum()

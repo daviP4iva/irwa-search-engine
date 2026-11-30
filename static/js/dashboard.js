@@ -1,4 +1,4 @@
-// Draws the charts of the dashboard. The data is in the #dashboard-charts element.
+// Dashboard charts (data in #dashboard-charts).
 (function () {
     var charts = JSON.parse(document.getElementById('dashboard-charts').textContent);
 
@@ -22,14 +22,14 @@
         return unit === 'decimal' ? value.toFixed(2) : String(value);
     }
 
-    // Narrow screens: long names in two lines, so that they are not cut
+    // narrow screens: long names in two lines
     function wrapLabel(label) {
         if (label.length <= NARROW_LABEL) return label;
         var space = label.lastIndexOf(' ', NARROW_LABEL);
         return space > 0 ? [label.slice(0, space), label.slice(space + 1)] : label;
     }
 
-    // Writes the value at the end of each horizontal bar
+    // value at the end of each bar
     var barValues = {
         id: 'barValues',
         afterDatasetsDraw: function (chart, args, options) {
@@ -94,7 +94,7 @@
                 maintainAspectRatio: false,
                 animation: false,
                 layout: {padding: {right: horizontal ? 52 : 0}},
-                // the tooltip appears in all the row or column, not only over the bar
+                // tooltip on the whole row or column
                 interaction: {mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false},
                 scales: horizontal ? {x: valueAxis, y: labelAxis} : {x: labelAxis, y: valueAxis},
                 plugins: {

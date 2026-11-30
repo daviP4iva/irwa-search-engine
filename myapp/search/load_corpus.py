@@ -5,22 +5,13 @@ from typing import List, Dict
 
 
 def load_corpus(path) -> List[Document]:
-    """
-    Load file and transform to dictionary with each document as an object for easier treatment when needed for displaying
-     in results, stats, etc.
-    :param path:
-    :return:
-    """
+    """Load the JSON file as a dict pid -> Document."""
     df = pd.read_json(path)
     corpus = _build_corpus(df)
     return corpus
 
 def _build_corpus(df: pd.DataFrame) -> Dict[str, Document]:
-    """
-    Build corpus from dataframe
-    :param df:
-    :return:
-    """
+    """Build the corpus from the dataframe."""
     corpus = {}
     for _, row in df.iterrows():
         doc = Document(**row.to_dict())

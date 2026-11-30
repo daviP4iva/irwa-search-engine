@@ -21,7 +21,7 @@ def is_bot(user_agent: Optional[str]) -> bool:
 
 
 def _device(user_agent: str, os_name: Optional[str]) -> str:
-    """The parser does not give the type of device, so we look for the usual marks in the text."""
+    """The parser gives no device type, so look for the usual marks."""
     text = user_agent.lower()
     if os_name is None:
         return "unknown"
@@ -33,7 +33,7 @@ def _device(user_agent: str, os_name: Optional[str]) -> str:
 
 
 def parse_user_agent(user_agent: Optional[str]) -> Dict[str, Optional[str]]:
-    """Fields of the Session table that come from the User-Agent header, which is not stored."""
+    """Session fields from the User-Agent (which is not stored)."""
     agent = _detect(user_agent)
     os_name = agent.get("platform", {}).get("name")
     return {
@@ -44,7 +44,7 @@ def parse_user_agent(user_agent: Optional[str]) -> Dict[str, Optional[str]]:
 
 
 class GeoLocator:
-    """Country and city of an IP from a local .mmdb file: IPs are never sent to another service."""
+    """Country and city from a local .mmdb file (IPs are never sent out)."""
 
     def __init__(self, database_path: Optional[str]):
         self.reader = None
@@ -56,7 +56,7 @@ class GeoLocator:
             logger.warning("GeoIP database not available, country and city will be empty: %s", error)
 
     def lookup(self, ip: Optional[str]) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-        """Return (ISO country code, country, city). All are None for local IPs or if there is no database."""
+        """(ISO code, country, city); all None for local IPs or without database."""
         if self.reader is None or not ip:
             return None, None, None
         try:

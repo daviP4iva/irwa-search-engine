@@ -59,7 +59,7 @@
     border-radius: 6px;
 }
 
-/* the height depends on the number of bars, with space for the axis */
+/* height grows with the number of bars */
 .dash-chart { position: relative; }
 .dash-bar { height: calc(var(--items) * 32px + 60px); }
 .dash-column { height: 260px; }
@@ -79,7 +79,7 @@
     .dash-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* map: one colour from light (fewer searches) to dark (more searches) */
+/* map: lighter = fewer searches */
 .dashboard {
     --dash-level-0: #e3e4e6;
     --dash-level-1: #86b6ef;

@@ -1,8 +1,4 @@
-"""
-Text preprocessing shared by the index and the queries.
-Same pipeline as the Part 3 notebook (project_progress/part_3/IRWA_part3.ipynb),
-so the web app ranks exactly like the evaluated algorithms.
-"""
+"""Text preprocessing for the index and the queries (same as the Part 3 notebook)."""
 from functools import lru_cache
 from typing import Any, Dict, List, Union
 
@@ -15,12 +11,12 @@ _stemmer = PorterStemmer()
 
 @lru_cache(maxsize=None)
 def _stem(word: str) -> str:
-    # the corpus has only a few thousand distinct words, caching makes indexing much faster
+    # few distinct words: caching speeds up indexing a lot
     return _stemmer.stem(word)
 
 
 def split_joined_words(text: str) -> str:
-    """'cotton/linen' -> 'cotton linen' (only when the separator touches a letter, so 2.5 stays)."""
+    """'cotton/linen' -> 'cotton linen' (numbers like 2.5 are kept)."""
     chars = list(text)
     for i, ch in enumerate(text):
         if ch in "/.,-":
@@ -32,7 +28,7 @@ def split_joined_words(text: str) -> str:
 
 
 def merge_tshirt(words: List[str]) -> List[str]:
-    """All the spellings of t-shirt ('t shirt', 't shirts', 'tshirts') -> 'tshirt'."""
+    """'t shirt', 't shirts', 'tshirts' -> 'tshirt'."""
     result = []
     i = 0
     while i < len(words):
@@ -46,7 +42,7 @@ def merge_tshirt(words: List[str]) -> List[str]:
 
 
 def build_terms(text: str) -> List[str]:
-    """lowercase -> split joined words -> tshirt -> clean chars -> remove stop words -> Porter stem."""
+    """Lowercase, split joined words, tshirt, clean, remove stop words, stem."""
     text = split_joined_words((text or "").lower())
     words = merge_tshirt(text.split())
     words = ["".join(ch for ch in w if ch.isalnum() or ch in "/%.") for w in words]
@@ -55,7 +51,7 @@ def build_terms(text: str) -> List[str]:
     return [_stem(w) for w in words]
 
 
-# --- product_details: only the attributes that describe the product ---
+# product_details attributes worth indexing
 KEEP_DETAILS = {
     'fabric', 'pattern', 'sleeve', 'sleeve type', 'type', 'generic name',
     'ideal for', 'fit', 'brand fit', 'color', 'brand color', 'secondary color',
@@ -72,7 +68,7 @@ MISSING = {'', 'na', 'n/a', 'n.a.', 'none', 'null', 'nan', '-', '--', 'not avail
 
 
 def preprocess_details(details: Union[Dict[str, Any], List[Dict[str, Any]], None]) -> List[str]:
-    """Clean attribute values of product_details (accepts the raw list of dicts or a merged dict)."""
+    """Cleaned attribute values (accepts a list of dicts or a dict)."""
     if isinstance(details, dict):
         details = [details]
     values = []

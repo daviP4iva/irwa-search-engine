@@ -1,22 +1,10 @@
 """
-RAG: summarise the search results with an LLM (Groq API).
+RAG: AI summary of the search results (Groq API).
 
-Improvements over the baseline (kept below as BASELINE_PROMPT_TEMPLATE / generate_response_baseline
-so both versions can be compared in the report):
-
-1. Richer product context: brand, type, price (+ original price and discount), rating, stock,
-   main attributes and a short description, instead of only PID + title.
-   Top 10 results, exact duplicates removed.
-2. Better prompt:
-   - grounding rules (only use the given data, copy PIDs exactly, never invent features),
-   - first analyse what the user asks for (query words + active filters + sort order),
-   - justify with concrete data (price, rating, attributes),
-   - search context: AND vs relaxed OR match and words the search could not use,
-   - JSON output, low temperature.
-3. "No good products" handling:
-   - 0 results: the LLM is not called,
-   - three-level answer: match / partial / none (with what is missing or how to refine),
-   - validation of the answer: invalid JSON or PIDs that are not in the results are discarded.
+Improvements over the baseline (kept as generate_response_baseline):
+1. Richer product data (price, discount, rating, stock, attributes, description), top 10 without duplicates.
+2. Better prompt: grounding rules, request analysis, search context, JSON output, low temperature.
+3. "No good products": no LLM call without results, match / partial / none answers, validated PIDs.
 """
 import json
 import os
@@ -28,14 +16,14 @@ from groq import Groq
 
 from myapp.core.preprocess import MISSING
 
-load_dotenv()  # take environment variables from .env
+load_dotenv()
 
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 TOP_N = 10
 DESCRIPTION_CHARS = 150
 MAX_ATTRIBUTES = 6
 
-# product_details keys worth showing to the LLM, in order of preference
+# product_details keys sent to the LLM, by preference
 ATTRIBUTE_KEYS = ["Fabric", "Outer Material", "Material", "Color", "Fit", "Pattern", "Sleeve",
                   "Neck Type", "Occasion", "Type", "Ideal For", "Closure"]
 
@@ -150,7 +138,7 @@ def _attributes(details: Optional[Dict[str, Any]]) -> str:
 
 
 def select_products(results: list, top_n: int = TOP_N) -> list:
-    """Top-n results without exact duplicates (same title, price and rating)."""
+    """Top-n results without exact duplicates."""
     seen, selected = set(), []
     for doc in results:
         key = (_clean(doc.title).lower(), doc.selling_price, doc.average_rating)
@@ -229,7 +217,7 @@ def _extract_json(text: str) -> Optional[dict]:
         return json.loads(text)
     except (TypeError, ValueError):
         pass
-    match = re.search(r"\{.*\}", text or "", re.S)  # tolerate text around the JSON
+    match = re.search(r"\{.*\}", text or "", re.S)  # JSON surrounded by text
     if match:
         try:
             return json.loads(match.group(0))
@@ -239,7 +227,7 @@ def _extract_json(text: str) -> Optional[dict]:
 
 
 def validate_answer(raw: Optional[dict], products: list) -> dict:
-    """Keep only what can be trusted: known status, PIDs that are in the products given to the LLM."""
+    """Keep a valid status and only PIDs that were sent to the LLM."""
     if not isinstance(raw, dict):
         return dict(ERROR_ANSWER)
     by_pid = {doc.pid: doc for doc in products}
@@ -267,7 +255,7 @@ def validate_answer(raw: Optional[dict], products: list) -> dict:
     if answer["status"] == "none":
         answer["best"] = answer["alternative"] = None
     elif answer["best"] is None:
-        # the LLM recommended something we cannot verify: show a neutral message, never an invented product
+        # nothing verifiable: neutral message, never an invented product
         answer["status"] = "none"
         if not answer["note"]:
             answer["note"] = "The assistant could not find a clear recommendation among these results."
@@ -293,19 +281,13 @@ class RAGGenerator:
         return prompt, products
 
     def generate_response(self, user_query: str, search_response, filters=None, sort_by=None) -> dict:
-        """
-        Improved RAG answer.
-        :return: dict with status (match / partial / none / error), understood_request,
-                 best and alternative ({pid, title, details_url, reason} or None) and note.
-        """
+        """Improved RAG answer: dict with status, understood_request, best, alternative and note."""
         if not search_response.results:
-            return dict(NO_RESULTS_ANSWER)  # nothing to summarise: do not call the LLM
+            return dict(NO_RESULTS_ANSWER)  # no LLM call
 
         prompt, products = self.build_prompt(user_query, search_response, filters, sort_by)
         text = None
-        # 1st try: JSON mode (the API checks the output is valid JSON).
-        # If the model produced malformed JSON the API rejects it: retry once in plain mode
-        # and extract the JSON ourselves (it is validated anyway).
+        # JSON mode first; if the API rejects malformed JSON, retry once in plain mode
         for json_mode in (True, False):
             try:
                 params = dict(model=self.model_name,
@@ -329,7 +311,7 @@ class RAGGenerator:
         return answer
 
     def generate_response_baseline(self, user_query: str, retrieved_results: list, top_N: int = 20) -> str:
-        """Original RAG of the boilerplate (only PID + title), kept to compare in the report."""
+        """Original RAG (only PID + title), kept for comparison."""
         try:
             formatted_results = "\n".join(
                 [f"- PID: {res.pid}, Title: {res.title}" for res in retrieved_results[:top_N]]

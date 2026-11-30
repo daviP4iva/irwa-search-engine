@@ -15,10 +15,10 @@ MAX_BODY_BYTES = 4096
 
 
 def results_url(search: Optional[Search]) -> Optional[str]:
-    """URL that repeats a stored search with the same filters and order.
+    """URL that repeats a stored search with its filters and order.
 
-    The algorithm is not included: ?algo= would replace the one chosen in the ranking selector.
-    If it has changed, the new search is a filter_change with the same root_search_id."""
+    ?algo= is left out so it does not override the ranking selector.
+    """
     if search is None:
         return None
     return url_for("search", q=search.query, min_rating=search.min_rating,
@@ -27,7 +27,7 @@ def results_url(search: Optional[Search]) -> Optional[str]:
 
 
 def _read_json() -> dict:
-    """Body of the request. Only JSON is accepted: another website cannot send it without permission."""
+    """JSON body only (other sites cannot send it without permission)."""
     if (request.content_length or 0) > MAX_BODY_BYTES:
         abort(413)
     body = request.get_json(silent=True)
@@ -37,12 +37,10 @@ def _read_json() -> dict:
 
 
 def init_tracking(app: Flask, data: AnalyticsData, corpus: Mapping[str, Any]) -> None:
-    """
-    Add the tracking to the application.
+    """Add tracking to the app.
 
-    Views can read `g.analytics_session`: the current Session, or None if the request is not tracked.
-    Only the real pages are tracked: not static files, the dashboard or the /track calls.
-    Bots are not recorded, so it is not necessary to remove them later.
+    Views read g.analytics_session (None if not tracked). Only real pages are tracked,
+    not static files, the dashboard or /track. Bots are not recorded.
     """
     app.permanent_session_lifetime = COOKIE_LIFETIME
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -55,9 +53,7 @@ def init_tracking(app: Flask, data: AnalyticsData, corpus: Mapping[str, Any]) ->
         if request.endpoint not in TRACKED_PAGES or request.method == "HEAD" or is_prefetch \
                 or is_bot(user_agent):
             return
-        # The cookie only has the visitor id and the chosen ranking: its content can be read
-        # in the browser, so it must not have private data.
-        # Sessions are calculated in the server. Old versions also saved the last query here.
+        # the cookie only holds the visitor id and the ranking: it is readable, so no private data
         for key in set(session) - COOKIE_KEYS:
             session.pop(key)
         if "visitor_id" not in session:
@@ -92,7 +88,7 @@ def _create_blueprint(data: AnalyticsData, corpus: Mapping[str, Any]) -> Bluepri
 
     @track.post("/click/<click_id>/reload")
     def remove_reload(click_id: str):
-        """The details page was loaded again, so this click is a repetition: {}."""
+        """Details page reloaded: remove the repeated click."""
         visitor_id = known_visitor()
         _read_json()
         if not data.remove_reload(visitor_id, click_id):
@@ -101,11 +97,11 @@ def _create_blueprint(data: AnalyticsData, corpus: Mapping[str, Any]) -> Bluepri
 
     @track.post("/original-website")
     def original_website():
-        """Click on "View on original website" in the list of results: {pid, search_id}.
+        """Click on "View on original website" in the results: {pid, search_id}.
 
-        The link goes directly to the other website, so the browser has to tell us.
-        It is a real action of the visitor, so it continues the session (or starts a new one).
-        The same link in the details page is not recorded: that product already has a click."""
+        Sent by the browser because the link leaves our site; it counts as activity.
+        The same link on the details page is not recorded (it already has a click).
+        """
         visitor_id = known_visitor()
         body = _read_json()
         pid, search_id = body.get("pid"), body.get("search_id")

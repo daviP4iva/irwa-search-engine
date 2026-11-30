@@ -1,8 +1,8 @@
 """
-Content of the dashboard: calculates the metrics and prepares the texts, tables and charts.
+Dashboard content: metrics, texts, tables and charts.
 
-A card is a dictionary with: id, title, what (what it shows), how (how it is calculated),
-limits, headers and rows (table), and optionally chart (drawn by static/js/dashboard.js).
+A card is a dict: id, title, what, how, limits, headers, rows and an optional chart
+(drawn by static/js/dashboard.js).
 """
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -47,7 +47,7 @@ def _chart(kind: str, labels: Sequence[Any], values: Sequence[Optional[float]], 
     :param full_labels: complete names for the tooltips, if the labels are shortened
     :param category: title of the axis of the labels
     """
-    # In a rate, 0 is a real value and None means no data. In a count, only zeros means no data
+    # rates: 0 is real and None is no data; counts: all zeros is no data
     if not any(values) and (unit == "count" or all(value is None for value in values)):
         return None
     return {"kind": kind, "labels": list(labels), "values": list(values), "unit": unit, "axis": axis,
@@ -250,12 +250,11 @@ def build_dashboard(data: Any, corpus: Mapping[str, Any], algorithm_labels: Mapp
                     simulated: bool = False) -> Dict[str, Any]:
     """
     :param data: AnalyticsData, or the simulated tables (see demo_data.py)
-    :param corpus: products, to get their brand
-    :param algorithm_labels: algorithm -> name shown to the user
-    :param sort_labels: sort option -> name shown to the user
-    :param demo_searches: simulated searches, only used in the map if there is no real data for it
-    :param simulated: `data` is simulated, so all the titles must say it
-    :return: everything that templates/dashboard.html needs
+    :param corpus: products (for their brand)
+    :param algorithm_labels / sort_labels: names shown to the user
+    :param demo_searches: simulated searches, only used in the map without real data
+    :param simulated: `data` is simulated, so the titles say it
+    :return: context for templates/dashboard.html
     """
     tables = ordered_tables(data)
     searches = group_searches(tables, by_search)

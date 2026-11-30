@@ -1,5 +1,4 @@
-{# Reusable search box. Set `search_query` to pre-fill it, `size` to "lg" for the big home version,
-   `show_filters` to display the rating / price filters and the sort selector (results page). #}
+{# Search box. Optional: search_query, size='lg', show_filters. #}
 <form class="search-form" method="GET" action="{{ url_for('search') }}" novalidate>
     <div class="input-group {% if size == 'lg' %}input-group-lg{% endif %}">
         <input class="form-control search-text" name="q" type="search"

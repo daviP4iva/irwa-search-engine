@@ -33,8 +33,9 @@ def top_products(tables: Tables, searches: List[SearchGroup], corpus: Mapping[st
 
 
 def count_words(queries: Iterable[str]) -> List[Dict[str, Any]]:
-    """Searches that contain each word, from most to least. Variants ("jean", "jeans") are joined
-    with the preprocessing of the engine, and shown with the form that was typed most times."""
+    """Searches per word, most first. Variants (jean/jeans) are joined with the engine
+    preprocessing and shown in their most typed form.
+    """
     counts: Counter = Counter()
     forms: Dict[str, Counter] = defaultdict(Counter)
     for query in queries:
@@ -80,7 +81,7 @@ def mission_summary(data: Any, tables: Tables, searches: List[SearchGroup]) -> D
 # ---------- how people use the website ----------
 
 def filter_usage(searches: List[SearchGroup], sort_labels: Mapping[str, str]) -> Dict[str, Any]:
-    """Searches that used each filter or order at some moment. Each search counts once per option."""
+    """Searches that used each filter or order (once per option)."""
     def row(label: str, count: int) -> Dict[str, Any]:
         return {"label": label, "searches": count, "share": ratio(count, len(searches))}
 
@@ -100,8 +101,7 @@ def filter_usage(searches: List[SearchGroup], sort_labels: Mapping[str, str]) ->
 
 
 def _is_engaged(session: Session, has_action: bool) -> bool:
-    """Based on Google Analytics 4: more than 10 s or an important action (a search or a click).
-    It also uses "2 pages or more", but we do not store the pages."""
+    """Engaged session as in Google Analytics 4: over 10 s or a search or click (pages are not stored)."""
     duration = datetime.fromisoformat(session.last_activity_at) - datetime.fromisoformat(session.started_at)
     return duration.total_seconds() > ENGAGED_SECONDS or has_action
 

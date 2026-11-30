@@ -1,6 +1,5 @@
-// Sends to the server what it cannot see: dwell time, reloads and clicks on the
-// original website from the results. The last product opened is kept in sessionStorage
-// (one per tab) until the visitor comes back to the results.
+// Sends what the server cannot see: dwell time, reloads and original website clicks.
+// The last opened product is kept in sessionStorage (per tab) until returning to the results.
 (function () {
     var PENDING_KEY = 'irwa_pending_click';
     var SEEN_KEY = 'irwa_seen_clicks';
@@ -11,14 +10,14 @@
         try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; }
     }
     function write(key, value) {
-        // storage can be blocked by the browser: then there is no dwell time, but the page works
+        // storage may be blocked: no dwell time, the page still works
         try { sessionStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
     }
     function remove(key) {
         try { sessionStorage.removeItem(key); } catch (e) { /* not available */ }
     }
     function send(url, data) {
-        // sendBeacon also works while the page is closing
+        // works while the page is closing
         navigator.sendBeacon(url, new Blob([JSON.stringify(data)], {type: 'application/json'}));
     }
     function sendClick(clickId, action, data) {
@@ -45,20 +44,19 @@
         var seen = read(SEEN_KEY) || [];
         var pending = read(PENDING_KEY);
         var navigation = performance.getEntriesByType('navigation')[0];
-        // The ranking selector loads the page again with ?algo=, which product links never have
+        // ?algo= means the ranking selector reloaded the page
         var rankingChanged = new URLSearchParams(window.location.search).has('algo');
         var loadedAgain = rankingChanged ||
             (navigation && (navigation.type === 'reload' || navigation.type === 'back_forward'));
         var isNewId = seen.indexOf(id) === -1;
 
-        // The browser is showing its saved copy of the page: this click was already processed
+        // cached copy of the page: click already processed
         if (!isNewId) return;
         var saved = write(SEEN_KEY, seen.concat(id).slice(-100));
-        // Without storage, Back and Forward can show a saved copy of the page and we cannot know it.
-        // It is better to keep a repeated click than to remove a real one.
+        // without storage we cannot detect cached copies: better a repeated click than a lost one
         if (!saved && navigation && navigation.type === 'back_forward') return;
 
-        // The page was loaded again: remove the repeated click and keep measuring the original
+        // reload: remove the repeated click, keep the original
         if (loadedAgain) {
             sendClick(id, 'reload', {});
             if (pending && pending.pid !== pid) remove(PENDING_KEY);
@@ -73,15 +71,14 @@
     }
 
     // ---------- the other pages ----------
-    // pageshow also runs when Back shows a saved copy of the page without asking the server
+    // pageshow also runs for cached pages shown by Back
     function trackReturn(event) {
         var pending = read(PENDING_KEY);
         if (!pending) return;
         remove(PENDING_KEY);
         if (!results || !pending.rootSearchId ||
             results.dataset.rootSearchId !== pending.rootSearchId) return;  // not the same results
-        // For a page loaded now, use the start of the navigation: the results can take some
-        // seconds because of the RAG, and that time was not spent on the product.
+        // new page load: use the navigation start (RAG time is not spent on the product)
         var returned = event.persisted ? Date.now() : performance.timeOrigin;
         var dwell = Math.round(returned - pending.start);
         if (dwell >= 0) sendClick(pending.clickId, 'dwell', {dwell_ms: dwell});

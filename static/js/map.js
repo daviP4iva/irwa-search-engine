@@ -1,4 +1,4 @@
-// Map of the most searched word by country. The data is in the #dashboard-map element.
+// Map of the top word by country (data in #dashboard-map).
 (function () {
     var container = document.getElementById('country-map');
     if (!container) return;  // there is no data
@@ -11,7 +11,7 @@
     function has(code) { return Object.prototype.hasOwnProperty.call(countries, code); }
     function plural(count) { return count + (count === 1 ? ' search' : ' searches'); }
 
-    // textContent and not innerHTML: the words are written by the users
+    // textContent: words come from users
     function add(parent, tag, text) {
         var element = document.createElement(tag);
         if (text) element.textContent = text;

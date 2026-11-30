@@ -1,4 +1,4 @@
-{# AI summary (RAG). Expects `rag_response`: dict with status, understood_request, best, alternative, note. #}
+{# AI summary. Expects `rag_response`. #}
 {% set rag = rag_response %}
 {% set labels = {'match': 'Recommended', 'partial': 'Closest match', 'none': 'No good match', 'error': 'Unavailable'} %}
 <section class="rag-box rag-{{ rag.status }}" aria-label="AI-generated summary">

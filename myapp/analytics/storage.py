@@ -24,7 +24,7 @@ class JsonStorage:
         self.path = Path(path)
 
     def load(self) -> Tables:
-        """Return the saved tables (empty if there is no file). A damaged file is never overwritten."""
+        """Saved tables (empty without a file). A damaged file is never overwritten."""
         if not self.path.exists():
             return {name: {} for name in TABLES}
         try:
@@ -39,7 +39,7 @@ class JsonStorage:
                 "somewhere else to start with empty data.".format(self.path, error)) from error
 
     def save(self, tables: Tables) -> None:
-        """Write a temporary file and then replace the old one, so a crash never leaves half a file."""
+        """Write a temporary file and replace the old one, so a crash never leaves half a file."""
         content = {"schema_version": SCHEMA_VERSION}
         for name in TABLES:
             content[name] = {row_id: asdict(row) for row_id, row in tables[name].items()}

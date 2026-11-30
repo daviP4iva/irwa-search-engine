@@ -1,8 +1,4 @@
-"""
-Analytics tables, kept in memory and saved to a JSON file after each change.
-
-Made for a single-process server without threads (see app.run in web_app.py).
-"""
+"""Analytics tables in memory, saved to a JSON file after each change (single-process server)."""
 import logging
 import uuid
 from dataclasses import replace
@@ -17,7 +13,7 @@ from myapp.analytics.user_context import GeoLocator, parse_user_agent
 logger = logging.getLogger(__name__)
 
 SESSION_TIMEOUT = timedelta(minutes=30)
-CLOCK_TOLERANCE_MS = 2000  # the clocks of the browser and the server are not identical
+CLOCK_TOLERANCE_MS = 2000  # browser and server clocks differ slightly
 SETTINGS = ("min_rating", "min_price", "max_price", "sort_by", "algorithm")
 
 
@@ -35,14 +31,14 @@ def _same_text(query: str) -> str:
 
 
 class AnalyticsData:
-    """Methods to record what the visitors do. The tables are dictionaries: id -> row."""
+    """Records what visitors do. Tables are dicts id -> row."""
 
     def __init__(self, storage: JsonStorage, geo: Optional[GeoLocator] = None,
                  clock: Callable[[], datetime] = _utc_now):
         """
-        :param storage: where the tables are loaded from and saved to
-        :param geo: finds the country and city of an IP (optional)
-        :param clock: returns the current UTC time (replaced in the tests)
+        :param storage: file of the tables
+        :param geo: optional IP -> country and city
+        :param clock: current UTC time (replaced in the tests)
         """
         self.storage = storage
         self.geo = geo or GeoLocator(None)
@@ -60,8 +56,7 @@ class AnalyticsData:
         return uuid.uuid4().hex
 
     def _save(self) -> None:
-        """A problem with the file must not break the website: the data stays in memory
-        and the next save will try to write everything again."""
+        """A file error must not break the site: data stays in memory and is saved again next time."""
         try:
             self.storage.save({"visitors": self.visitors, "sessions": self.sessions,
                                "missions": self.missions, "searches": self.searches,
@@ -72,7 +67,7 @@ class AnalyticsData:
     # ---------- visitors and sessions ----------
 
     def current_session(self, visitor_id: str) -> Optional[Session]:
-        """Latest session of the visitor, or None if it has finished (or never existed)."""
+        """Latest open session of the visitor, or None."""
         own = [s for s in self.sessions.values() if s.visitor_id == visitor_id]
         if not own:
             return None
@@ -82,7 +77,7 @@ class AnalyticsData:
 
     def start_or_resume_session(self, visitor_id: str, user_agent: Optional[str],
                                 ip: Optional[str]) -> Session:
-        """Record activity of a visitor. Starts a new session after a pause of more than 30 minutes."""
+        """Record visitor activity; a pause of more than 30 minutes starts a new session."""
         now = _to_text(self.clock())
         visitor = self.visitors.get(visitor_id) or Visitor(visitor_id, first_seen=now, last_seen=now)
         self.visitors[visitor_id] = replace(visitor, last_seen=now)
@@ -91,7 +86,7 @@ class AnalyticsData:
         if session:
             session = replace(session, last_activity_at=now)
         else:
-            # the location must be found now, because the IP is not stored
+            # locate now: the IP is not stored
             country_code, country, city = self.geo.lookup(ip)
             session = Session(session_id=self.new_id(), visitor_id=visitor_id,
                               started_at=now, last_activity_at=now,
@@ -120,12 +115,10 @@ class AnalyticsData:
                       min_rating: Optional[float] = None, min_price: Optional[float] = None,
                       max_price: Optional[float] = None, sort_by: str = "relevance",
                       algorithm: str = "ours") -> Search:
-        """
-        Store a search with the filters and results of that moment, and assign its mission.
+        """Store a search (filters and results at that moment) and assign its mission.
 
-        The action is decided with the latest search with the same text in the session:
-        none -> new_query | different filters, order or algorithm -> filter_change | equal -> repeat.
-        "Back to results" and reloading the page run the search again, so both are repeats.
+        Compared with the latest search with the same text in the session: none -> new_query,
+        other filters/order/algorithm -> filter_change, same -> repeat (also Back and reload).
         """
         now = self.clock()
         visitor_id = self.sessions[session_id].visitor_id
@@ -169,7 +162,7 @@ class AnalyticsData:
             mission, last_search_at=search.searched_at, top_word=label)
 
     def record_rag(self, search_id: str, status: str, pids: List[str]) -> None:
-        """Add the RAG answer. It is slow, so the search is always stored before calling the RAG."""
+        """Add the RAG answer (the search is stored before the slow RAG call)."""
         self.searches[search_id] = replace(
             self.searches[search_id], rag_status=status, rag_pids=list(pids))
         self._save()
@@ -178,15 +171,12 @@ class AnalyticsData:
 
     def record_click(self, session_id: str, pid: str, product_name: str,
                      search_id: Optional[str] = None, from_ai: bool = False) -> Click:
-        """
-        Store a click on a product.
+        """Store a product click.
 
-        The search id comes from the browser, so it is only accepted if the search belongs to the
-        same visitor and showed this product. The rank is taken from the saved results. Clicks in
-        the AI summary have no rank, because the user did not click on a position of the list.
+        The search id comes from the browser, so it is only accepted if it belongs to the visitor
+        and showed the product. The rank comes from the saved results; AI summary clicks have no rank.
 
-        :param from_ai: the click says that it comes from the AI summary. It is only accepted if
-                        the AI recommended the product
+        :param from_ai: click from the AI summary, accepted only if the AI recommended the product
         """
         visitor_id = self.sessions[session_id].visitor_id
         search = self.searches.get(search_id) if search_id else None
@@ -214,11 +204,7 @@ class AnalyticsData:
         return click
 
     def record_dwell(self, visitor_id: str, click_id: str, dwell_ms: int) -> bool:
-        """
-        Add the dwell time measured by the browser. It does not count as visitor activity.
-
-        Only the first one is stored. Impossible times are ignored, and also the ones that are
-        longer than the session timeout, because that session has already finished.
+        """Add the dwell time sent by the browser (first value only; impossible or too long values are ignored).
 
         :return: False if the click does not exist or belongs to another visitor
         """
@@ -234,11 +220,9 @@ class AnalyticsData:
         return True
 
     def remove_reload(self, visitor_id: str, click_id: str) -> bool:
-        """
-        Remove the click created when a details page is loaded again, because it is not a new click.
+        """Remove the duplicate click created by reloading a details page.
 
-        The browser asks for it, so it is only removed if there is an earlier click of the same
-        visitor on the same product and from the same search. The only click is never removed.
+        Only if the visitor has an earlier click on the same product from the same search.
 
         :return: False if the click does not exist or belongs to another visitor
         """
